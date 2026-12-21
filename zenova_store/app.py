@@ -1,4 +1,4 @@
-"""GTK4/Libadwaita user interface for Zenova Store."""
+"""GTK4/Libadwaita interface for the Zenova application store."""
 from __future__ import annotations
 
 import sys
@@ -12,201 +12,381 @@ from gi.repository import Adw, Gio, Gtk
 from .catalog import App, search_apps
 
 
+NAV_ITEMS = (
+    ("Discover", "view-grid-symbolic"),
+    ("Categories", "applications-science-symbolic"),
+    ("Installed", "emblem-ok-symbolic"),
+    ("Updates", "software-update-available-symbolic"),
+)
+
+
 class StoreWindow(Adw.ApplicationWindow):
+    """Main store window with GNOME title-bar controls and a visual catalogue."""
+
     def __init__(self, application: Adw.Application) -> None:
         super().__init__(application=application, title="Zenova Store")
-        self.set_default_size(1120, 740)
-        self.set_size_request(760, 520)
+        self.set_default_size(1180, 780)
+        self.set_size_request(760, 560)
+        self.set_decorated(True)
         self._apps: list[App] = []
+        self._active_category = ""
 
-        outer = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        self.set_content(outer)
+        self._build_titlebar()
 
-        sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        sidebar.set_size_request(224, -1)
-        sidebar.add_css_class("sidebar")
-        sidebar.set_margin_top(20)
-        sidebar.set_margin_bottom(20)
-        sidebar.set_margin_start(12)
-        sidebar.set_margin_end(12)
-        outer.append(sidebar)
+        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
+        self.set_content(shell)
 
+        self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        self.sidebar.set_size_request(228, -1)
+        self.sidebar.add_css_class("sidebar")
+        self.sidebar.set_margin_top(20)
+        self.sidebar.set_margin_bottom(16)
+        self.sidebar.set_margin_start(12)
+        self.sidebar.set_margin_end(12)
+        shell.append(self.sidebar)
+
+        brand_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        brand_row.set_margin_start(12)
+        brand_row.set_margin_end(8)
+        brand_row.set_margin_bottom(22)
+        brand_icon = Gtk.Image.new_from_icon_name("system-software-install-symbolic")
+        brand_icon.set_pixel_size(28)
+        brand_row.append(brand_icon)
         brand = Gtk.Label(label="Zenova Store", xalign=0)
         brand.add_css_class("title-2")
-        brand.set_margin_start(12)
-        brand.set_margin_bottom(18)
-        sidebar.append(brand)
+        brand_row.append(brand)
+        self.sidebar.append(brand_row)
+
+        self.nav_buttons: dict[str, Gtk.ToggleButton] = {}
+        for index, (label, icon_name) in enumerate(NAV_ITEMS):
+            button = Gtk.ToggleButton()
+            button.set_has_frame(False)
+            button.set_halign(Gtk.Align.FILL)
+            button.add_css_class("flat")
+            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            content.set_margin_top(5)
+            content.set_margin_bottom(5)
+            content.set_margin_start(8)
+            content.set_margin_end(8)
+            icon = Gtk.Image.new_from_icon_name(icon_name)
+            icon.set_pixel_size(18)
+            text = Gtk.Label(label=label, xalign=0)
+            text.set_hexpand(True)
+            content.append(icon)
+            content.append(text)
+            button.set_child(content)
+            button.connect("toggled", self._navigation_toggled, label)
+            self.sidebar.append(button)
+            self.nav_buttons[label] = button
+        self.nav_buttons["Discover"].set_active(True)
+
+        spacer = Gtk.Box()
+        spacer.set_vexpand(True)
+        self.sidebar.append(spacer)
+        footer = Gtk.Label(label="Discover software for Zenova", xalign=0)
+        footer.add_css_class("dim-label")
+        footer.add_css_class("caption")
+        footer.set_margin_start(12)
+        footer.set_margin_bottom(8)
+        self.sidebar.append(footer)
 
         self.stack = Gtk.Stack()
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
-        outer.append(self.stack)
+        shell.append(self.stack)
 
-        for page in ("Discover", "Categories", "Installed", "Updates"):
-            button = Gtk.Button(label=page)
-            button.set_has_frame(False)
-            button.set_halign(Gtk.Align.FILL)
-            button.connect("clicked", self._show_page, page)
-            sidebar.append(button)
-            self.stack.add_named(self._build_page(page), page.lower())
+        self._build_discover_page()
+        self._build_categories_page()
+        self._build_placeholder_page(
+            "Installed",
+            "Your installed applications will appear here.",
+            "emblem-ok-symbolic",
+        )
+        self._build_placeholder_page(
+            "Updates",
+            "Available application updates will appear here.",
+            "software-update-available-symbolic",
+        )
 
-        self.stack.set_visible_child_name("discover")
-        self._refresh()
+        self._refresh_catalogue()
 
-    def _build_page(self, page: str) -> Gtk.Widget:
-        container = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14)
-        container.set_margin_top(26)
-        container.set_margin_bottom(24)
-        container.set_margin_start(30)
-        container.set_margin_end(30)
+    def _build_titlebar(self) -> None:
+        """Use a real GTK title bar and native window-control widgets."""
+        header = Adw.HeaderBar()
+        header.set_show_title(True)
+        title = Adw.WindowTitle(title="Zenova Store", subtitle="Discover applications")
+        header.set_title_widget(title)
 
-        heading = Gtk.Label(label=page, xalign=0)
+        # Gtk.WindowControls delegates the actual minimize, maximize/restore and
+        # close actions to the desktop window manager.
+        start_controls = Gtk.WindowControls.new(Gtk.PackType.START)
+        end_controls = Gtk.WindowControls.new(Gtk.PackType.END)
+        header.pack_start(start_controls)
+        header.pack_end(end_controls)
+        self.set_titlebar(header)
+
+    def _page_container(self) -> Gtk.Box:
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
+        page.set_margin_top(28)
+        page.set_margin_bottom(28)
+        page.set_margin_start(30)
+        page.set_margin_end(30)
+        return page
+
+    def _section_heading(self, title: str, subtitle: str = "") -> Gtk.Widget:
+        group = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=5)
+        heading = Gtk.Label(label=title, xalign=0)
         heading.add_css_class("title-1")
-        container.append(heading)
+        group.append(heading)
+        if subtitle:
+            description = Gtk.Label(label=subtitle, xalign=0, wrap=True)
+            description.add_css_class("dim-label")
+            group.append(description)
+        return group
 
-        if page == "Discover":
-            self.search_entry = Gtk.SearchEntry(placeholder_text="Search applications")
-            self.search_entry.set_hexpand(True)
-            self.search_entry.connect("search-changed", self._search_changed)
-            container.append(self.search_entry)
-            self.result_count = Gtk.Label(xalign=0)
-            self.result_count.add_css_class("dim-label")
-            container.append(self.result_count)
-            self.results = Gtk.ListBox()
-            self.results.set_selection_mode(Gtk.SelectionMode.NONE)
-            self.results.add_css_class("boxed-list")
-            scroller = Gtk.ScrolledWindow()
-            scroller.set_vexpand(True)
-            scroller.set_child(self.results)
-            container.append(scroller)
-        elif page == "Categories":
-            self.category_list = Gtk.ListBox()
-            self.category_list.set_selection_mode(Gtk.SelectionMode.NONE)
-            self.category_list.add_css_class("boxed-list")
-            scroller = Gtk.ScrolledWindow()
-            scroller.set_vexpand(True)
-            scroller.set_child(self.category_list)
-            container.append(scroller)
-        else:
-            message = (
-                "Installed application detection is being implemented."
-                if page == "Installed"
-                else "Update discovery is being implemented."
-            )
-            note = Gtk.Label(label=message, xalign=0, wrap=True)
-            note.add_css_class("dim-label")
-            container.append(note)
-        return container
+    def _build_discover_page(self) -> None:
+        page = self._page_container()
+        page.append(self._section_heading(
+            "Discover",
+            "Find applications for work, creativity, learning and everyday use.",
+        ))
 
-    def _show_page(self, _button: Gtk.Button, page: str) -> None:
+        search_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.set_placeholder_text("Search applications by name or description")
+        self.search_entry.set_hexpand(True)
+        self.search_entry.connect("search-changed", self._search_changed)
+        search_row.append(self.search_entry)
+        page.append(search_row)
+
+        self.catalogue_status = Gtk.Label(label="Loading the local software catalogue…", xalign=0)
+        self.catalogue_status.add_css_class("dim-label")
+        page.append(self.catalogue_status)
+
+        self.results = Gtk.FlowBox()
+        self.results.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.results.set_homogeneous(True)
+        self.results.set_min_children_per_line(1)
+        self.results.set_max_children_per_line(4)
+        self.results.set_row_spacing(14)
+        self.results.set_column_spacing(14)
+        self.results.set_activate_on_single_click(False)
+
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_vexpand(True)
+        scroller.set_child(self.results)
+        page.append(scroller)
+        self.stack.add_named(page, "discover")
+
+    def _build_categories_page(self) -> None:
+        page = self._page_container()
+        page.append(self._section_heading(
+            "Explore categories",
+            "Browse the categories provided by applications in your system catalogue.",
+        ))
+        self.category_grid = Gtk.FlowBox()
+        self.category_grid.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.category_grid.set_homogeneous(True)
+        self.category_grid.set_min_children_per_line(1)
+        self.category_grid.set_max_children_per_line(3)
+        self.category_grid.set_row_spacing(12)
+        self.category_grid.set_column_spacing(12)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_vexpand(True)
+        scroller.set_child(self.category_grid)
+        page.append(scroller)
+        self.stack.add_named(page, "categories")
+
+    def _build_placeholder_page(self, name: str, message: str, icon_name: str) -> None:
+        page = self._page_container()
+        page.append(self._section_heading(name))
+        center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        center.set_valign(Gtk.Align.CENTER)
+        center.set_vexpand(True)
+        center.set_halign(Gtk.Align.CENTER)
+        icon = Gtk.Image.new_from_icon_name(icon_name)
+        icon.set_pixel_size(48)
+        icon.add_css_class("dim-label")
+        center.append(icon)
+        label = Gtk.Label(label=message, wrap=True, justify=Gtk.Justification.CENTER)
+        label.add_css_class("dim-label")
+        center.append(label)
+        page.append(center)
+        self.stack.add_named(page, name.lower())
+
+    def _navigation_toggled(self, button: Gtk.ToggleButton, page: str) -> None:
+        if not button.get_active():
+            return
+        for label, other in self.nav_buttons.items():
+            if label != page:
+                other.set_active(False)
         self.stack.set_visible_child_name(page.lower())
 
     def _search_changed(self, entry: Gtk.SearchEntry) -> None:
-        self._populate(entry.get_text())
+        self._active_category = ""
+        self._populate_apps(entry.get_text())
 
-    def _refresh(self) -> None:
+    def _refresh_catalogue(self) -> None:
         self._apps = search_apps()
-        self._populate("")
+        self.catalogue_status.set_text(
+            f"{len(self._apps)} applications available from the local AppStream catalogue"
+        )
+        self._populate_apps("")
         self._populate_categories()
 
-    def _populate(self, query: str) -> None:
-        while child := self.results.get_first_child():
-            self.results.remove(child)
-        apps = search_apps(query)
-        self.result_count.set_text(f"{len(apps)} applications found in the local AppStream catalogue")
-        for app in apps:
-            row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=14)
-            row.set_margin_top(12)
-            row.set_margin_bottom(12)
-            row.set_margin_start(14)
-            row.set_margin_end(14)
-            image = Gtk.Image.new_from_icon_name(app.icon if "/" not in app.icon else "application-x-executable")
-            image.set_pixel_size(40)
-            row.append(image)
-            text_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            text_box.set_hexpand(True)
-            title = Gtk.Label(label=app.name, xalign=0)
-            title.add_css_class("heading")
-            summary = Gtk.Label(label=app.summary or app.app_id, xalign=0, wrap=True)
-            summary.add_css_class("dim-label")
-            text_box.append(title)
-            text_box.append(summary)
-            row.append(text_box)
-            details = Gtk.Button(label="Details")
-            details.connect("clicked", self._show_details, app)
-            row.append(details)
-            self.results.append(row)
-        if not apps:
-            empty = Gtk.Label(
-                label="No matching applications were found in the local AppStream catalogue.",
-                xalign=0,
-                wrap=True,
+    def _clear_flow(self, flow: Gtk.FlowBox) -> None:
+        while child := flow.get_first_child():
+            flow.remove(child)
+
+    def _app_card(self, app: App) -> Gtk.Widget:
+        card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        card.add_css_class("card")
+        card.set_margin_top(8)
+        card.set_margin_bottom(8)
+        card.set_margin_start(8)
+        card.set_margin_end(8)
+        card.set_size_request(190, 190)
+
+        top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+        icon_name = app.icon if app.icon and "/" not in app.icon else "application-x-executable"
+        icon = Gtk.Image.new_from_icon_name(icon_name)
+        icon.set_pixel_size(48)
+        icon.set_valign(Gtk.Align.START)
+        top.append(icon)
+
+        name = Gtk.Label(label=app.name, xalign=0, wrap=True)
+        name.add_css_class("heading")
+        name.set_hexpand(True)
+        name.set_valign(Gtk.Align.CENTER)
+        top.append(name)
+        card.append(top)
+
+        summary_text = app.summary or "No description is available in the catalogue."
+        summary = Gtk.Label(label=summary_text, xalign=0, yalign=0, wrap=True)
+        summary.add_css_class("dim-label")
+        summary.set_lines(3)
+        summary.set_ellipsize(3)
+        summary.set_vexpand(True)
+        card.append(summary)
+
+        actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+        details = Gtk.Button(label="View details")
+        details.set_hexpand(True)
+        details.connect("clicked", self._show_details, app)
+        actions.append(details)
+        card.append(actions)
+        return card
+
+    def _populate_apps(self, query: str, category: str = "") -> None:
+        self._clear_flow(self.results)
+        apps = search_apps(query, category=category) if category else search_apps(query)
+        if self._active_category:
+            self.catalogue_status.set_text(
+                f"{len(apps)} applications in {self._active_category}"
             )
-            empty.add_css_class("dim-label")
-            empty.set_margin_top(18)
-            empty.set_margin_start(14)
+        else:
+            self.catalogue_status.set_text(f"Showing {len(apps)} matching applications")
+        for app in apps:
+            self.results.append(self._app_card(app))
+        if not apps:
+            empty = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+            empty.set_margin_top(36)
+            empty.set_halign(Gtk.Align.CENTER)
+            icon = Gtk.Image.new_from_icon_name("system-search-symbolic")
+            icon.set_pixel_size(40)
+            empty.append(icon)
+            label = Gtk.Label(
+                label="No matching applications found",
+                wrap=True,
+                justify=Gtk.Justification.CENTER,
+            )
+            label.add_css_class("title-3")
+            empty.append(label)
+            hint = Gtk.Label(
+                label="Try another search, or check that software catalogues are available.",
+                wrap=True,
+                justify=Gtk.Justification.CENTER,
+            )
+            hint.add_css_class("dim-label")
+            empty.append(hint)
             self.results.append(empty)
 
     def _populate_categories(self) -> None:
-        while child := self.category_list.get_first_child():
-            self.category_list.remove(child)
+        self._clear_flow(self.category_grid)
         counts: dict[str, int] = {}
         for app in self._apps:
             for category in app.categories:
                 counts[category] = counts.get(category, 0) + 1
+
         for category, count in sorted(counts.items(), key=lambda item: item[0].casefold()):
-            button = Gtk.Button(label=f"{category}  ·  {count}")
-            button.set_has_frame(False)
-            button.set_halign(Gtk.Align.FILL)
-            button.connect("clicked", self._show_category, category)
-            self.category_list.append(button)
+            tile = Gtk.Button()
+            tile.add_css_class("card")
+            tile.set_size_request(180, 92)
+            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+            icon = Gtk.Image.new_from_icon_name("folder-symbolic")
+            icon.set_pixel_size(28)
+            content.append(icon)
+            labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
+            labels.set_halign(Gtk.Align.START)
+            name = Gtk.Label(label=category, xalign=0)
+            name.add_css_class("heading")
+            total = Gtk.Label(label=f"{count} applications", xalign=0)
+            total.add_css_class("dim-label")
+            total.add_css_class("caption")
+            labels.append(name)
+            labels.append(total)
+            content.append(labels)
+            tile.set_child(content)
+            tile.connect("clicked", self._show_category, category)
+            self.category_grid.append(tile)
+
         if not counts:
-            self.category_list.append(Gtk.Label(
+            note = Gtk.Label(
                 label="No categories are available in the local AppStream catalogue.",
-                xalign=0,
-            ))
+                wrap=True,
+            )
+            note.add_css_class("dim-label")
+            self.category_grid.append(note)
 
     def _show_category(self, _button: Gtk.Button, category: str) -> None:
+        self._active_category = category
         self.search_entry.set_text("")
-        self._populate_category_results(category)
+        self._populate_apps("", category)
+        self.nav_buttons["Discover"].set_active(True)
         self.stack.set_visible_child_name("discover")
-
-    def _populate_category_results(self, category: str) -> None:
-        while child := self.results.get_first_child():
-            self.results.remove(child)
-        apps = search_apps(category=category)
-        self.result_count.set_text(f"{len(apps)} applications in {category}")
-        for app in apps:
-            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-            row.set_margin_top(10)
-            row.set_margin_bottom(10)
-            row.set_margin_start(14)
-            row.set_margin_end(14)
-            title = Gtk.Label(label=app.name, xalign=0)
-            title.add_css_class("heading")
-            summary = Gtk.Label(label=app.summary or app.app_id, xalign=0, wrap=True)
-            summary.add_css_class("dim-label")
-            row.append(title)
-            row.append(summary)
-            details = Gtk.Button(label="Details")
-            details.set_halign(Gtk.Align.START)
-            details.connect("clicked", self._show_details, app)
-            row.append(details)
-            self.results.append(row)
 
     def _show_details(self, _button: Gtk.Button, app: App) -> None:
         dialog = Adw.MessageDialog(
             transient_for=self,
             heading=app.name,
-            body=app.summary or "No summary is provided by AppStream.",
+            body=app.summary or "No description is available in the AppStream catalogue.",
         )
-        details = Gtk.Label(
-            label=f"Application ID: {app.app_id}\nPackage: {app.package or 'Not specified'}\nCategories: {', '.join(app.categories) or 'Not specified'}",
-            xalign=0,
-            selectable=True,
-            wrap=True,
+        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        details.set_margin_top(8)
+        app_icon = Gtk.Image.new_from_icon_name(
+            app.icon if app.icon and "/" not in app.icon else "application-x-executable"
         )
+        app_icon.set_pixel_size(64)
+        app_icon.set_halign(Gtk.Align.START)
+        details.append(app_icon)
+
+        metadata = (
+            ("Application ID", app.app_id),
+            ("Package", app.package or "Not specified by catalogue"),
+            ("Categories", ", ".join(app.categories) or "Not specified"),
+        )
+        for label_text, value_text in metadata:
+            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+            label = Gtk.Label(label=label_text, xalign=0)
+            label.add_css_class("caption")
+            label.add_css_class("dim-label")
+            value = Gtk.Label(label=value_text, xalign=0, wrap=True, selectable=True)
+            row.append(label)
+            row.append(value)
+            details.append(row)
         dialog.set_extra_child(details)
         dialog.add_response("close", "Close")
         dialog.set_default_response("close")
