@@ -5,3 +5,4 @@ Comment=Repair packages and copy your files
 Exec=zenova-recovery
 Icon=name.zenova.Recovery
 Categories=Utility;
+StartupWMClass=name.zenova.Recovery
