@@ -366,7 +366,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self._installed_packages = installed
         self._catalogue_error = error
         self.catalogue_spinner.stop()
-        self.retry_button.set_visible(bool(error))
+        self.retry_button.set_visible(bool(error) or available == 0)
         available = sum(
             1 for app in apps if app.download_url and app.package not in installed
         )
@@ -406,16 +406,19 @@ class StoreWindow(Adw.ApplicationWindow):
         return None
 
     def _clear_flow(self, flow: Gtk.FlowBox) -> None:
+        removed = [record for record in self._icon_records if record[0] is flow]
+        self._icon_load_started.difference_update(id(record[2]) for record in removed)
         self._icon_records = [record for record in self._icon_records if record[0] is not flow]
         while child := flow.get_first_child():
             flow.remove(child)
 
     def _append_app_card(self, flow: Gtk.FlowBox, app: App, installed: bool = False) -> None:
         card = self._app_card(app, installed)
+        icon = card.get_first_child()
         flow.append(card)
         child = flow.get_last_child()
-        if child is not None:
-            self._icon_records.append((flow, child, card._zenova_icon, app))
+        if child is not None and isinstance(icon, Gtk.Image):
+            self._icon_records.append((flow, child, icon, app))
 
     def _app_card(self, app: App, installed: bool = False) -> Gtk.Widget:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
@@ -433,7 +436,6 @@ class StoreWindow(Adw.ApplicationWindow):
         icon.set_size_request(64, 64)
         icon.add_css_class("app-row-icon")
         row.append(icon)
-        row._zenova_icon = icon
 
         labels = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
         labels.set_hexpand(True)
@@ -508,7 +510,11 @@ class StoreWindow(Adw.ApplicationWindow):
                 return
         except Exception:
             pass
-        GLib.idle_add(icon.set_from_icon_name, "application-x-executable")
+        fallback = (
+            app.icon if not app.icon_asset_url and app.icon and "/" not in app.icon
+            else "application-x-executable"
+        )
+        GLib.idle_add(icon.set_from_icon_name, fallback)
 
     @staticmethod
     def _set_icon_texture(icon: Gtk.Image, texture: Gdk.Texture):
