@@ -7,3 +7,4 @@ Icon=name.zenova.Notes
 Terminal=false
 Categories=Office;Utility;TextEditor;
 StartupNotify=true
+StartupWMClass=name.zenova.Notes
