@@ -17,7 +17,8 @@ class GalleryTests(unittest.TestCase):
 
     def test_download_and_offline_cache(self):
         items, offline = library.catalogue()
-        self.assertEqual((len(items), offline), (6, False))
+        self.assertFalse(offline)
+        self.assertEqual(len(items), len(list((ROOT / "gallery-content/full").glob("*.jpg"))))
         library.download(items[0])
         self.assertTrue(library.saved_path(items[0]).exists())
         library.BASE = "file:///missing"
