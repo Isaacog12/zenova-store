@@ -1,9 +1,12 @@
-"""Read local AppStream metadata and the verified Zenova online test catalogue."""
+"""Read local AppStream metadata and the SHA-256 verified Zenova app feed."""
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import os
+import re
+import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -22,6 +25,8 @@ class App:
     version: str = ""
     download_url: str = ""
     sha256: str = ""
+    icon_asset_url: str = ""
+    icon_sha256: str = ""
 
 
 CATALOG_GLOBS = (
@@ -34,7 +39,9 @@ ONLINE_RELEASE_API = (
     "https://api.github.com/repos/Tifebot/zenova-store/releases/"
     "tags/zenova-store-apps-test"
 )
-USER_AGENT = "Zenova-Store/0.1.4"
+USER_AGENT = "Zenova-Store/0.2.0"
+_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
+_APP_ID_RE = re.compile(r"^[A-Za-z0-9_.-]{1,180}$")
 
 
 def _text(element: ET.Element | None) -> str:
@@ -44,8 +51,7 @@ def _text(element: ET.Element | None) -> str:
 
 
 def _component(element: ET.Element) -> App | None:
-    kind = element.attrib.get("type", "")
-    if kind not in {"desktop-application", "desktop"}:
+    if element.attrib.get("type", "") not in {"desktop-application", "desktop"}:
         return None
     app_id = _text(element.find("id"))
     name = _text(element.find("name"))
@@ -53,8 +59,7 @@ def _component(element: ET.Element) -> App | None:
         return None
     summary = _text(element.find("summary"))
     package = _text(element.find("pkgname"))
-    icon_element = element.find("icon")
-    icon = _text(icon_element) or "application-x-executable"
+    icon = _text(element.find("icon")) or "application-x-executable"
     categories_element = element.find("categories")
     categories = tuple(
         value for value in (
@@ -94,114 +99,154 @@ def iter_catalogue(paths: Iterable[Path] | None = None) -> Iterable[App]:
             continue
 
 
+def _sha256_asset(asset: dict | None, checksums: dict[str, str], name: str) -> str:
+    digest = asset.get("digest", "") if isinstance(asset, dict) else ""
+    if isinstance(digest, str) and digest.startswith("sha256:"):
+        return digest.partition(":")[2].lower()
+    return checksums.get(name, "").lower()
+
+
 def load_online_apps(timeout: int = 8) -> list[App]:
-    """Load the isolated prerelease catalogue; require GitHub's SHA-256 asset digest."""
+    """Load app packages and icons only when their release SHA-256 is verifiable."""
     request = urllib.request.Request(
         ONLINE_RELEASE_API,
         headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        release = json.loads(response.read(1024 * 1024 + 1))
-    if len(json.dumps(release)) > 1024 * 1024:
-        raise ValueError("The Zenova online catalogue response is too large.")
+        release_payload = response.read(1024 * 1024 + 1)
+    if len(release_payload) > 1024 * 1024:
+        raise ValueError("The Zenova release metadata exceeds the size limit.")
+    release = json.loads(release_payload)
     if release.get("draft") or not release.get("prerelease"):
-        raise ValueError("The Zenova test catalogue is not a prerelease.")
+        raise ValueError("The Zenova app feed is not a prerelease.")
     assets = {
         item.get("name"): item for item in release.get("assets", [])
-        if isinstance(item, dict)
+        if isinstance(item, dict) and isinstance(item.get("name"), str)
     }
-    catalogue_asset = assets.get("catalog.json")
-    if not catalogue_asset or not catalogue_asset.get("browser_download_url"):
-        raise ValueError("The test release does not contain catalog.json.")
-    checksums: dict[str, str] = {}
     checksum_asset = assets.get("SHA256SUMS")
+    checksums: dict[str, str] = {}
     if checksum_asset and checksum_asset.get("browser_download_url"):
         request = urllib.request.Request(
-            checksum_asset["browser_download_url"],
-            headers={"User-Agent": USER_AGENT},
+            checksum_asset["browser_download_url"], headers={"User-Agent": USER_AGENT}
         )
         with urllib.request.urlopen(request, timeout=timeout) as response:
-            checksum_payload = response.read(32 * 1024 + 1)
-        if len(checksum_payload) > 32 * 1024:
-            raise ValueError("The Zenova package checksum list exceeds the size limit.")
+            checksum_payload = response.read(64 * 1024 + 1)
+        if len(checksum_payload) > 64 * 1024:
+            raise ValueError("The Zenova checksum list exceeds the size limit.")
         for line in checksum_payload.decode("utf-8").splitlines():
             parts = line.split()
-            if len(parts) == 2 and len(parts[0]) == 64:
+            if len(parts) == 2 and _SHA256_RE.fullmatch(parts[0].lower()):
                 checksums[parts[1].lstrip("*")] = parts[0].lower()
+
+    catalogue_asset = assets.get("catalog.json")
+    if not catalogue_asset or not catalogue_asset.get("browser_download_url"):
+        raise ValueError("The app feed does not contain catalog.json.")
+    catalogue_digest = _sha256_asset(catalogue_asset, checksums, "catalog.json")
+    if not _SHA256_RE.fullmatch(catalogue_digest):
+        raise ValueError("The app catalogue has no valid SHA-256 checksum.")
     request = urllib.request.Request(
-        catalogue_asset["browser_download_url"],
-        headers={"User-Agent": USER_AGENT},
+        catalogue_asset["browser_download_url"], headers={"User-Agent": USER_AGENT}
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
         payload = response.read(256 * 1024 + 1)
     if len(payload) > 256 * 1024:
-        raise ValueError("The Zenova online catalogue exceeds the size limit.")
+        raise ValueError("The Zenova app catalogue exceeds the size limit.")
+    if hashlib.sha256(payload).hexdigest() != catalogue_digest:
+        raise ValueError("The app catalogue SHA-256 check failed.")
     catalogue = json.loads(payload)
-    if catalogue.get("schema") != 1:
-        raise ValueError("Unsupported Zenova online catalogue schema.")
-    result = []
-    for item in catalogue.get("apps", [catalogue]):
+    if catalogue.get("schema") != 2:
+        raise ValueError("Unsupported Zenova app catalogue schema.")
+
+    result: list[App] = []
+    for item in catalogue.get("apps", []):
         if not isinstance(item, dict):
             continue
-        asset = assets.get(item.get("asset"))
-        digest = asset.get("digest", "") if asset else ""
-        if not asset or not asset.get("browser_download_url"):
-            continue
-        if not isinstance(digest, str) or not digest.startswith("sha256:"):
-            digest = checksums.get(str(item.get("asset", "")), "")
-            if digest:
-                digest = "sha256:" + digest
-        if not isinstance(digest, str) or not digest.startswith("sha256:"):
-            continue
-        package = item.get("package", "")
+        package_name = item.get("asset", "")
+        package_asset = assets.get(package_name)
+        package_url = package_asset.get("browser_download_url", "") if package_asset else ""
+        package_digest = _sha256_asset(package_asset, checksums, package_name)
         app_id = item.get("app_id", "")
         name = item.get("name", "")
+        package = item.get("package", "")
         version = item.get("version", "")
-        if not all(isinstance(v, str) and v for v in (package, app_id, name, version)):
+        if not all(isinstance(value, str) and value for value in
+                   (app_id, name, package, version, package_url)):
+            continue
+        if not _APP_ID_RE.fullmatch(app_id):
             continue
         if not package.replace("-", "").replace("+", "").replace(".", "").isalnum():
             continue
+        if not _SHA256_RE.fullmatch(package_digest):
+            continue
+
+        icon_name = item.get("icon_asset", "")
+        icon_asset = assets.get(icon_name)
+        icon_url = icon_asset.get("browser_download_url", "") if icon_asset else ""
+        icon_digest = str(item.get("icon_sha256", "")).lower()
+        published_icon_digest = _sha256_asset(icon_asset, checksums, icon_name)
+        # An invalid or missing icon must not hide the app: the Store will use
+        # the installed icon theme or its explicit fallback instead.
+        if (not isinstance(icon_name, str) or Path(icon_name).name != icon_name
+                or not icon_name.endswith(".svg") or not icon_url
+                or not _SHA256_RE.fullmatch(icon_digest)
+                or published_icon_digest != icon_digest):
+            icon_url = ""
+            icon_digest = ""
+
         result.append(App(
             app_id=app_id,
             name=name,
             summary=str(item.get("summary", "")),
             package=package,
-            icon=str(item.get("icon", "application-x-executable")),
-            categories=tuple(
-                value for value in item.get("categories", [])
-                if isinstance(value, str)
-            ),
+            icon=str(item.get("icon", app_id)),
+            categories=tuple(value for value in item.get("categories", [])
+                             if isinstance(value, str)),
             version=version,
-            download_url=asset["browser_download_url"],
-            sha256=digest.partition(":")[2],
+            download_url=package_url,
+            sha256=package_digest,
+            icon_asset_url=icon_url,
+            icon_sha256=icon_digest,
         ))
     return result
+
+
+def load_catalogue() -> tuple[list[App], str]:
+    """Merge local AppStream with the online feed and return any feed error."""
+    local = {app.app_id: app for app in iter_catalogue()}
+    error = ""
+    try:
+        online = load_online_apps()
+    except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
+        online = []
+        error = str(exc)
+    for app in online:
+        if app.app_id in local:
+            existing = local[app.app_id]
+            local[app.app_id] = App(
+                app_id=existing.app_id,
+                name=existing.name,
+                summary=existing.summary,
+                package=existing.package or app.package,
+                icon=app.icon or existing.icon,
+                categories=existing.categories or app.categories,
+                version=app.version,
+                download_url=app.download_url,
+                sha256=app.sha256,
+                icon_asset_url=app.icon_asset_url,
+                icon_sha256=app.icon_sha256,
+            )
+        else:
+            local[app.app_id] = app
+    return sorted(local.values(), key=lambda app: app.name.casefold()), error
 
 
 def search_apps(query: str = "", category: str = "") -> list[App]:
     """Search local AppStream plus the separately verified Zenova online feed."""
     needle = query.casefold().strip()
     selected_category = category.casefold().strip()
-    local = {app.app_id: app for app in iter_catalogue()}
-    try:
-        online = load_online_apps()
-    except (OSError, ValueError, json.JSONDecodeError, TimeoutError):
-        online = []
-    # Keep local AppStream metadata authoritative, while retaining the online
-    # download descriptor for the same app so an installed app can be removed.
-    for app in online:
-        if app.app_id in local:
-            existing = local[app.app_id]
-            local[app.app_id] = App(
-                existing.app_id, existing.name, existing.summary,
-                existing.package or app.package, existing.icon,
-                existing.categories or app.categories, app.version,
-                app.download_url, app.sha256,
-            )
-        else:
-            local[app.app_id] = app
+    apps, _error = load_catalogue()
     matches = []
-    for app in local.values():
+    for app in apps:
         haystack = " ".join((app.app_id, app.name, app.summary, app.package)).casefold()
         if needle and needle not in haystack:
             continue
@@ -210,4 +255,48 @@ def search_apps(query: str = "", category: str = "") -> list[App]:
         }:
             continue
         matches.append(app)
-    return sorted(matches, key=lambda app: app.name.casefold())
+    return matches
+
+
+def cache_app_icon(app: App, timeout: int = 8) -> Path | None:
+    """Download an app SVG to the user cache only after its SHA-256 matches."""
+    if not app.icon_asset_url or not _SHA256_RE.fullmatch(app.icon_sha256):
+        return None
+    if not _APP_ID_RE.fullmatch(app.app_id):
+        return None
+    cache_root = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    cache_dir = cache_root / "zenova-store" / "icons"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    destination = cache_dir / f"{app.app_id}.svg"
+
+    def valid(path: Path) -> bool:
+        try:
+            return hashlib.sha256(path.read_bytes()).hexdigest() == app.icon_sha256
+        except OSError:
+            return False
+
+    if valid(destination):
+        return destination
+    try:
+        destination.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    request = urllib.request.Request(
+        app.icon_asset_url, headers={"User-Agent": USER_AGENT}
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        payload = response.read(512 * 1024 + 1)
+    if len(payload) > 512 * 1024:
+        raise ValueError("The app icon exceeds the 512 KiB safety limit.")
+    if hashlib.sha256(payload).hexdigest() != app.icon_sha256:
+        raise ValueError(f"SHA-256 verification failed for {app.name}'s icon.")
+    root = ET.fromstring(payload)
+    if root.tag.rsplit("}", 1)[-1] != "svg":
+        raise ValueError(f"The published icon for {app.name} is not an SVG.")
+    with tempfile.NamedTemporaryFile(dir=cache_dir, prefix=".icon-", suffix=".tmp",
+                                     delete=False) as temporary:
+        temporary.write(payload)
+        temp_path = Path(temporary.name)
+    temp_path.replace(destination)
+    return destination
