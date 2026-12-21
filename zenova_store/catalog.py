@@ -1,6 +1,7 @@
 """Read installed AppStream metadata without inventing catalogue entries."""
 from __future__ import annotations
 
+import re
 import subprocess
 from dataclasses import dataclass
 
@@ -29,21 +30,19 @@ def _run_appstream(arguments: list[str]) -> str:
 
 
 def search_apps(query: str = "") -> list[App]:
-    """Search the local AppStream catalogue using appstreamcli's machine output."""
+    """Search the local AppStream catalogue; only return entries with real metadata."""
     query = query.strip()
     output = _run_appstream(["search", query]) if query else _run_appstream(["list"])
     apps: list[App] = []
     seen: set[str] = set()
     for line in output.splitlines():
-        # AppStream CLI output formats vary by distro; accept only stable app IDs
-        # and ask appstreamcli for details rather than fabricating metadata.
-        candidate = line.strip().split()[0] if line.strip() else ""
-        if "." not in candidate or candidate in seen:
+        matches = re.findall(r"[A-Za-z0-9][A-Za-z0-9_.+-]*", line)
+        candidate = next((item for item in matches if "." in item), "")
+        if not candidate or candidate in seen:
             continue
-        details = _run_appstream([" show", candidate])
-        if not details:
-            details = _run_appstream(["show", candidate])
+        details = _run_appstream(["show", candidate])
         name = summary = package = ""
+        icon = "application-x-executable"
         for detail_line in details.splitlines():
             key, sep, value = detail_line.partition(":")
             if not sep:
@@ -56,7 +55,9 @@ def search_apps(query: str = "") -> list[App]:
                 summary = value
             elif key in {"package", "pkgname"} and not package:
                 package = value
+            elif key == "icon" and value:
+                icon = value
         if name:
-            apps.append(App(candidate, name, summary, package))
+            apps.append(App(candidate, name, summary, package, icon))
             seen.add(candidate)
     return apps
