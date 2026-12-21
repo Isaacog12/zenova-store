@@ -5,3 +5,4 @@ Comment=Download and apply wallpapers
 Exec=zenova-gallery
 Icon=name.zenova.Gallery
 Categories=Graphics;
+StartupWMClass=name.zenova.Gallery
