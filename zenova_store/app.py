@@ -491,9 +491,8 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _transaction_finished(self, success: bool, message: str):
         self._transaction_busy = False
+        self._refresh_catalogue()
         self.catalogue_status.set_text(message)
-        if success:
-            self._refresh_catalogue()
         return GLib.SOURCE_REMOVE
 
     def _show_details(self, _button: Gtk.Button, app: App) -> None:
@@ -514,6 +513,7 @@ class StoreWindow(Adw.ApplicationWindow):
         metadata = (
             ("Application ID", app.app_id),
             ("Package", app.package or "Not specified by catalogue"),
+            ("Version", app.version or "Not specified"),
             ("Categories", ", ".join(app.categories) or "Not specified"),
         )
         for label_text, value_text in metadata:
