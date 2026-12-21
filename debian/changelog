@@ -1,6 +1,6 @@
 zenova-store (0.1.7) unstable; urgency=medium
 
-  * Read the app feed from Isaacog12/zenova-store.
+  * Add Data Saver, Battery & Power, Recovery and Gallery to the app feed.
 
  -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 13:07:11 +0000
 
