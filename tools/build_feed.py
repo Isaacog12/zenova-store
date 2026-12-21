@@ -114,7 +114,7 @@ def build_feed() -> list[dict]:
             ["dpkg-deb", "--build", "--root-owner-group", str(root), str(dist / asset)],
             check=True,
         )
-        icon_asset = f"icons/{app_id}.svg"
+        icon_asset = f"{app_id}.svg"
         icon_destination = dist / icon_asset
         icon_destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(icon_path, icon_destination)
