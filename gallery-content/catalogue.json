@@ -1,50 +1,50 @@
 [
  {
-  "id": "graphite",
-  "name": "Graphite",
-  "category": "Dark",
-  "credit": "Made for Zenova",
-  "size": 27905,
-  "sha256": "cf105e06ec7942d5ef175bdd68cf8517ffab893d5acdd35adc3ba85ffe30219e"
+  "id": "zenova-signature",
+  "name": "Zenova",
+  "category": "Signature",
+  "credit": "Zenova",
+  "size": 119955,
+  "sha256": "1e72a3b4c2737c73dafde7eb3c7327de2f5c0a71bd76608e0df1b34933ef126a"
  },
  {
-  "id": "slate",
-  "name": "Slate",
-  "category": "Dark",
-  "credit": "Made for Zenova",
-  "size": 30150,
-  "sha256": "e5ded035f1f446fa0500e2bbca1bfd1a60da8f10965a72fb9dcd9e34d784675a"
+  "id": "zenova-mark",
+  "name": "Zenova Mark",
+  "category": "Signature",
+  "credit": "Zenova",
+  "size": 31787,
+  "sha256": "9547c646e728106c927eb27587b428b8edc3bfee0f6a728a3abca44c3c8b9969"
  },
  {
-  "id": "forest",
-  "name": "Forest",
-  "category": "Dark",
-  "credit": "Made for Zenova",
-  "size": 30450,
-  "sha256": "ace457fa6e555f8d4b8046f6813a63748a1b1043272f2d34e848f2f5a808b44c"
+  "id": "zenova-dawn",
+  "name": "Zenova Dawn",
+  "category": "Time of day",
+  "credit": "Zenova",
+  "size": 111207,
+  "sha256": "c765152ad26c24b8ccb4ea54042a29a6c7e9ce5141bccac9bfaee7896d9222a5"
  },
  {
-  "id": "paper",
-  "name": "Paper",
-  "category": "Light",
-  "credit": "Made for Zenova",
-  "size": 31094,
-  "sha256": "81658a992a472f5b18e7d7f8a9bfbcd91ed6635b5b87e46ca121b6a059a37339"
+  "id": "zenova-day",
+  "name": "Zenova Day",
+  "category": "Time of day",
+  "credit": "Zenova",
+  "size": 106751,
+  "sha256": "56577934af9455a626af2215df940da2edb0dafcf5ac7d42ee0a4ccf0c3ee6a1"
  },
  {
-  "id": "sky",
-  "name": "Sky",
-  "category": "Light",
-  "credit": "Made for Zenova",
-  "size": 34008,
-  "sha256": "4b9d07854e22c75808e45a150b519c899b3f8b337d39eca2eb0583e80c22d961"
+  "id": "zenova-dusk",
+  "name": "Zenova Dusk",
+  "category": "Time of day",
+  "credit": "Zenova",
+  "size": 111844,
+  "sha256": "adfeb6c9968e225a72fbdde97eadf041db4d579153a1df69ceaf1cc0bdb37b66"
  },
  {
-  "id": "clay",
-  "name": "Clay",
-  "category": "Light",
-  "credit": "Made for Zenova",
-  "size": 35295,
-  "sha256": "efaff29eae038929836661eba8dfadae37f02ccc4503cd621a29aee2f73241fa"
+  "id": "zenova-night",
+  "name": "Zenova Night",
+  "category": "Time of day",
+  "credit": "Zenova",
+  "size": 97474,
+  "sha256": "73f9766dad487040d60a350e1324061c820d0ef5732b926bae5a643e7353d61e"
  }
 ]
