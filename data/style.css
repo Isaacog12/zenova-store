@@ -24,11 +24,11 @@ window {
   -gtk-icon-size: 76px;
 }
 .store-nav-button {
-  min-height: 42px;
+  min-height: 34px;
   border-radius: 12px;
   color: #d9dcf6;
-  margin: 2px 4px;
-  padding: 4px 10px;
+  margin: 1px 2px;
+  padding: 2px 7px;
   text-align: left;
 }
 .store-nav-button:hover {
@@ -41,8 +41,8 @@ window {
   box-shadow: 0 5px 18px rgba(68, 55, 190, 0.22);
 }
 .store-hero {
-  min-height: 226px;
-  border-radius: 22px;
+  min-height: 132px;
+  border-radius: 16px;
   border: 1px solid rgba(157, 145, 255, 0.25);
   background: linear-gradient(112deg, #21105f 0%, #3920a5 48%, #075cae 100%);
   padding: 8px 18px;
@@ -55,12 +55,12 @@ window {
 }
 .hero-title {
   color: #ffffff;
-  font-size: 34px;
+  font-size: 25px;
   font-weight: 800;
 }
 .hero-subtitle {
   color: #e0e4ff;
-  font-size: 15px;
+  font-size: 13px;
 }
 .hero-action {
   color: #ffffff;
@@ -74,8 +74,8 @@ window {
 }
 .hero-art {
   color: #d7d2ff;
-  -gtk-icon-size: 112px;
-  padding: 24px;
+  -gtk-icon-size: 64px;
+  padding: 10px;
 }
 .card.app-card {
   background: linear-gradient(145deg, #1b203b, #171b32);
