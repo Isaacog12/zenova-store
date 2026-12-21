@@ -1,0 +1,10 @@
+Package: zenova-notes
+Version: 1.0.0
+Section: editors
+Priority: optional
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Description: Simple offline notes for Zenova
+ Create, organise, search and export personal notes locally.
+ No account, network connection or cloud service is required.
