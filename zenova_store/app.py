@@ -285,7 +285,7 @@ class StoreWindow(Adw.ApplicationWindow):
         page.append(scroller)
         self.stack.add_named(page, "installed")
 
-    def _build_placeholder_page(self, name: str, message: str, icon_name: str) -> None
+    def _build_placeholder_page(self, name: str, message: str, icon_name: str) -> None:
         page = self._page_container()
         page.append(self._section_heading(name))
         center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
