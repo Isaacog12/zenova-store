@@ -2,3 +2,4 @@ zenova_store usr/lib/python3/dist-packages/
 debian/zenova-store.desktop usr/share/applications/
 data/style.css usr/share/zenova-store/
 data/icons/hicolor/scalable/apps/name.zenova.Store.svg usr/share/icons/hicolor/scalable/apps/
+data/icons/*.svg usr/share/zenova-store/icons/
