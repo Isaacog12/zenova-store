@@ -1,129 +1,121 @@
-/* Zenova Store — dark glass desktop theme */
+/* Zenova Store — compact, low-distraction desktop layout */
 window {
-  background: #0c1020;
-  color: #f5f5ff;
+  background: #10131b;
+  color: #f4f5f7;
 }
+
 .store-header {
-  background: rgba(17, 20, 42, 0.96);
-  border-bottom: 1px solid rgba(160, 150, 255, 0.16);
-  min-height: 58px;
+  background: #171b25;
+  border-bottom: 1px solid #303746;
+  min-height: 56px;
 }
+
 .store-search {
-  min-width: 360px;
-  border-radius: 18px;
-  background: #20243e;
-  color: #f5f5ff;
-  border: 1px solid rgba(180, 170, 255, 0.14);
+  min-width: 280px;
+  border-radius: 10px;
+  background: #222835;
+  color: #f4f5f7;
+  border: 1px solid #3a4352;
 }
+
 .sidebar {
-  background: linear-gradient(180deg, #191d3a 0%, #11152b 100%);
-  border-right: 1px solid rgba(155, 145, 255, 0.20);
-  padding: 8px 8px;
+  background: #171b25;
+  border-right: 1px solid #303746;
+  padding: 8px;
 }
+
 .store-brand-icon {
-  -gtk-icon-size: 76px;
+  -gtk-icon-size: 64px;
 }
+
 .store-nav-button {
-  min-height: 34px;
-  border-radius: 12px;
-  color: #d9dcf6;
+  min-height: 36px;
+  border-radius: 8px;
+  color: #d6dbe4;
   margin: 1px 2px;
-  padding: 2px 7px;
+  padding: 3px 8px;
   text-align: left;
 }
-.store-nav-button:hover {
-  background: rgba(132, 91, 255, 0.15);
-}
+
+.store-nav-button:hover,
 .store-nav-button.store-nav-active,
 .store-nav-button:checked {
   color: #ffffff;
-  background: linear-gradient(100deg, #632be0, #354bd5);
-  box-shadow: 0 5px 18px rgba(68, 55, 190, 0.22);
+  background: #303b50;
 }
-.store-hero {
-  min-height: 132px;
-  border-radius: 16px;
-  border: 1px solid rgba(157, 145, 255, 0.25);
-  background: linear-gradient(112deg, #21105f 0%, #3920a5 48%, #075cae 100%);
-  padding: 8px 18px;
+
+.app-row {
+  min-height: 80px;
+  padding: 6px;
+  background: #1a202b;
+  border: 1px solid #343d4b;
+  border-radius: 11px;
 }
-.hero-eyebrow {
-  color: #b9c8ff;
+
+.app-row:hover {
+  background: #202938;
+  border-color: #58677d;
+}
+
+.app-row-icon {
+  border-radius: 14px;
+}
+
+.app-row-name {
+  color: #f5f6f8;
+  font-weight: 650;
+}
+
+.app-row-summary {
+  color: #bdc5d1;
   font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 1.8px;
 }
-.hero-title {
-  color: #ffffff;
-  font-size: 25px;
-  font-weight: 800;
+
+.app-row-category {
+  color: #929eaf;
+  font-size: 10px;
 }
-.hero-subtitle {
-  color: #e0e4ff;
-  font-size: 13px;
+
+.app-row-button {
+  min-width: 52px;
+  min-height: 28px;
+  padding: 2px 9px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
 }
-.hero-action {
-  color: #ffffff;
-  background: linear-gradient(100deg, #853cff, #1478ee);
-  border-radius: 18px;
-  padding: 9px 20px;
-  font-weight: 700;
-}
-.hero-action:hover {
-  background: linear-gradient(100deg, #965aff, #328bff);
-}
-.hero-art {
-  color: #d7d2ff;
-  -gtk-icon-size: 64px;
-  padding: 10px;
-}
-.card.app-card {
-  background: linear-gradient(145deg, #1b203b, #171b32);
-  border: 1px solid rgba(155, 155, 220, 0.16);
-  border-radius: 17px;
-  padding: 15px;
-  min-height: 190px;
-}
-.app-card:hover {
-  border-color: rgba(145, 112, 255, 0.55);
-  background: #202544;
-}
-.app-card-icon {
-  color: #bba5ff;
-}
-.app-card-title {
-  color: #f7f6ff;
-  font-weight: 700;
-}
+
 .category-tile {
-  background: linear-gradient(135deg, #28205f, #1b376e);
-  color: #f5f4ff;
-  border: 1px solid rgba(165, 150, 255, 0.22);
-  border-radius: 15px;
+  background: #202735;
+  color: #f5f6f8;
+  border: 1px solid #343d4b;
+  border-radius: 10px;
   padding: 12px;
 }
+
 .category-tile:hover {
-  background: linear-gradient(135deg, #4b2a9c, #1e5798);
+  background: #293447;
 }
+
 button.suggested-action {
-  background: linear-gradient(100deg, #6d35e8, #176fe2);
+  background: #315fa8;
   color: #ffffff;
-  border-radius: 14px;
-  font-weight: 700;
+  border-radius: 9px;
+  font-weight: 650;
 }
+
 button.destructive-action {
-  border-radius: 14px;
+  border-radius: 9px;
 }
-.title-1 {
-  color: #f8f7ff;
-  font-weight: 800;
+
+.title-1, .title-2, .title-3, .heading {
+  color: #f5f6f8;
 }
-.title-2, .title-3, .heading {
-  color: #f3f2ff;
-}
+
 .dim-label {
-  color: #aeb5d5;
+  color: #aab4c3;
 }
+
 scrolledwindow {
   background: transparent;
 }
