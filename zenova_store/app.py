@@ -37,6 +37,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self._load_styles()
         self.set_decorated(True)
         self._apps: list[App] = []
+        self._installed_packages: set[str] = set()
         self._active_category = ""
         self._transaction_busy = False
 
@@ -52,22 +53,22 @@ class StoreWindow(Adw.ApplicationWindow):
         self.toolbar_view.set_content(shell)
 
         self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.sidebar.set_size_request(228, -1)
+        self.sidebar.set_size_request(176, -1)
         self.sidebar.add_css_class("sidebar")
-        self.sidebar.set_margin_top(20)
-        self.sidebar.set_margin_bottom(16)
-        self.sidebar.set_margin_start(12)
-        self.sidebar.set_margin_end(12)
+        self.sidebar.set_margin_top(12)
+        self.sidebar.set_margin_bottom(12)
+        self.sidebar.set_margin_start(8)
+        self.sidebar.set_margin_end(8)
         shell.append(self.sidebar)
 
         brand_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         brand_row.set_halign(Gtk.Align.CENTER)
-        brand_row.set_margin_top(8)
-        brand_row.set_margin_bottom(26)
+        brand_row.set_margin_top(4)
+        brand_row.set_margin_bottom(14)
         brand_icon = Gtk.Image.new_from_file(
             "/usr/share/icons/hicolor/scalable/apps/name.zenova.Store.svg"
         )
-        brand_icon.set_pixel_size(76)
+        brand_icon.set_pixel_size(48)
         brand_icon.add_css_class("store-brand-icon")
         brand_row.append(brand_icon)
         brand = Gtk.Label(label="Zenova Store", xalign=0.5)
@@ -120,11 +121,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         self._build_discover_page()
         self._build_categories_page()
-        self._build_placeholder_page(
-            "Installed",
-            "Your installed applications will appear here.",
-            "emblem-ok-symbolic",
-        )
+        self._build_installed_page()
         self._build_placeholder_page(
             "Updates",
             "Available application updates will appear here.",
@@ -166,10 +163,10 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _page_container(self) -> Gtk.Box:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
-        page.set_margin_top(28)
-        page.set_margin_bottom(28)
-        page.set_margin_start(30)
-        page.set_margin_end(30)
+        page.set_margin_top(18)
+        page.set_margin_bottom(18)
+        page.set_margin_start(22)
+        page.set_margin_end(22)
         return page
 
     def _section_heading(self, title: str, subtitle: str = "") -> Gtk.Widget:
@@ -187,12 +184,13 @@ class StoreWindow(Adw.ApplicationWindow):
         page = self._page_container()
         hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
         hero.add_css_class("store-hero")
-        hero.set_margin_bottom(4)
+        hero.set_margin_bottom(0)
+        hero.set_size_request(-1, 136)
         hero_copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         hero_copy.set_valign(Gtk.Align.CENTER)
-        hero_copy.set_margin_top(24)
-        hero_copy.set_margin_bottom(24)
-        hero_copy.set_margin_start(26)
+        hero_copy.set_margin_top(10)
+        hero_copy.set_margin_bottom(10)
+        hero_copy.set_margin_start(20)
         welcome = Gtk.Label(label="WELCOME TO", xalign=0)
         welcome.add_css_class("hero-eyebrow")
         hero_copy.append(welcome)
@@ -212,7 +210,7 @@ class StoreWindow(Adw.ApplicationWindow):
         hero_copy.append(explore)
         hero.append(hero_copy)
         hero_art = Gtk.Image.new_from_icon_name("system-software-install-symbolic")
-        hero_art.set_pixel_size(112)
+        hero_art.set_pixel_size(64)
         hero_art.set_valign(Gtk.Align.CENTER)
         hero_art.set_halign(Gtk.Align.CENTER)
         hero_art.add_css_class("hero-art")
@@ -221,7 +219,7 @@ class StoreWindow(Adw.ApplicationWindow):
 
         page.append(self._section_heading(
             "Discover apps",
-            "Explore software available from your local and Zenova catalogues.",
+            "Install new software available for Zenova OS.",
         ))
 
         self.catalogue_status = Gtk.Label(label="Loading the local software catalogue…", xalign=0)
@@ -264,7 +262,30 @@ class StoreWindow(Adw.ApplicationWindow):
         page.append(scroller)
         self.stack.add_named(page, "categories")
 
-    def _build_placeholder_page(self, name: str, message: str, icon_name: str) -> None:
+    def _build_installed_page(self) -> None:
+        page = self._page_container()
+        page.append(self._section_heading(
+            "Installed Zenova apps",
+            "Zenova applications currently installed on this laptop.",
+        ))
+        self.installed_status = Gtk.Label(label="Checking installed Zenova apps…", xalign=0)
+        self.installed_status.add_css_class("dim-label")
+        page.append(self.installed_status)
+        self.installed_results = Gtk.FlowBox()
+        self.installed_results.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.installed_results.set_homogeneous(True)
+        self.installed_results.set_min_children_per_line(1)
+        self.installed_results.set_max_children_per_line(4)
+        self.installed_results.set_row_spacing(14)
+        self.installed_results.set_column_spacing(14)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        scroller.set_vexpand(True)
+        scroller.set_child(self.installed_results)
+        page.append(scroller)
+        self.stack.add_named(page, "installed")
+
+    def _build_placeholder_page(self, name: str, message: str, icon_name: str) -> None
         page = self._page_container()
         page.append(self._section_heading(name))
         center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
@@ -299,18 +320,51 @@ class StoreWindow(Adw.ApplicationWindow):
         self.catalogue_status.set_text("Refreshing local and Zenova online catalogues…")
         threading.Thread(target=self._load_catalogue_worker, daemon=True).start()
 
+    @staticmethod
+    def _is_zenova_app(app: App) -> bool:
+        return app.package.startswith("zenova-") or app.app_id.startswith("name.zenova.")
+
     def _load_catalogue_worker(self) -> None:
         apps = search_apps()
-        GLib.idle_add(self._catalogue_loaded, apps)
+        installed = {
+            app.package for app in apps
+            if app.package and self._is_zenova_app(app) and package_installed(app.package)
+        }
+        GLib.idle_add(self._catalogue_loaded, apps, installed)
 
-    def _catalogue_loaded(self, apps: list[App]):
+    def _catalogue_loaded(self, apps: list[App], installed: set[str]):
         self._apps = apps
+        self._installed_packages = installed
         self.catalogue_status.set_text(
-            f"{len(self._apps)} applications available across local and Zenova catalogues"
+            f"{sum(1 for app in self._apps if app.download_url and app.package not in installed)} "
+            "installable applications available"
         )
         self._populate_apps(self.search_entry.get_text())
         self._populate_categories()
+        self._populate_installed()
         return GLib.SOURCE_REMOVE
+
+    def _populate_installed(self) -> None:
+        self._clear_flow(self.installed_results)
+        apps = [
+            app for app in self._apps
+            if self._is_zenova_app(app) and app.package in self._installed_packages
+        ]
+        self.installed_status.set_text(
+            f"{len(apps)} installed Zenova application" + ("" if len(apps) == 1 else "s")
+        )
+        for app in apps:
+            self.installed_results.append(self._app_card(app))
+        if not apps:
+            empty = Gtk.Label(
+                label="No Zenova apps are installed yet.",
+                wrap=True,
+                justify=Gtk.Justification.CENTER,
+            )
+            empty.add_css_class("dim-label")
+            empty.set_margin_top(36)
+            self.installed_results.append(empty)
+        return None
 
     def _clear_flow(self, flow: Gtk.FlowBox) -> None:
         while child := flow.get_first_child():
@@ -370,7 +424,9 @@ class StoreWindow(Adw.ApplicationWindow):
         selected_category = category.casefold().strip()
         apps = [
             app for app in self._apps
-            if (not needle or needle in " ".join(
+            if app.download_url
+            and app.package not in self._installed_packages
+            and (not needle or needle in " ".join(
                 (app.app_id, app.name, app.summary, app.package)
             ).casefold())
             and (not selected_category or selected_category in {
@@ -412,6 +468,8 @@ class StoreWindow(Adw.ApplicationWindow):
         self._clear_flow(self.category_grid)
         counts: dict[str, int] = {}
         for app in self._apps:
+            if not app.download_url or app.package in self._installed_packages:
+                continue
             for category in app.categories:
                 counts[category] = counts.get(category, 0) + 1
 
