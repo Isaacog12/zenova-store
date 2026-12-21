@@ -8,14 +8,6 @@
   "sha256": "1e72a3b4c2737c73dafde7eb3c7327de2f5c0a71bd76608e0df1b34933ef126a"
  },
  {
-  "id": "zenova-mark",
-  "name": "Zenova Mark",
-  "category": "Signature",
-  "credit": "Zenova",
-  "size": 31787,
-  "sha256": "9547c646e728106c927eb27587b428b8edc3bfee0f6a728a3abca44c3c8b9969"
- },
- {
   "id": "zenova-dawn",
   "name": "Zenova Dawn",
   "category": "Time of day",
@@ -48,99 +40,67 @@
   "sha256": "73f9766dad487040d60a350e1324061c820d0ef5732b926bae5a643e7353d61e"
  },
  {
-  "id": "zenova-blue-z",
-  "name": "Zenova Blue Z",
-  "category": "Large Z",
+  "id": "zenova-tide-dark",
+  "name": "Zenova Tide Dark",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 47405,
-  "sha256": "470767272ec762f30b9538e64920a9463a4da00a596b6e865ab399033a1bd785"
+  "size": 115494,
+  "sha256": "c557a5720ea4e876a5263e94db1a42913ebfa876989fdc8f14cdd528a79f96c6"
  },
  {
-  "id": "zenova-blue-lines",
-  "name": "Zenova Blue Lines",
-  "category": "Lines",
+  "id": "zenova-tide-light",
+  "name": "Zenova Tide Light",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 138717,
-  "sha256": "8aed4afba90763732956a5e4b6885e57809ddd72fd8efc2b09bba2e59403ca44"
+  "size": 94314,
+  "sha256": "f5e9cce5549ca161704d4013c202a0712c8cea1b1a6069d6b70756ff83b64d84"
  },
  {
-  "id": "zenova-graphite-z",
-  "name": "Zenova Graphite Z",
-  "category": "Large Z",
+  "id": "zenova-ridge-dark",
+  "name": "Zenova Ridge Dark",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 39148,
-  "sha256": "aeb63a5f87cb46779c5159d3bbd3c770ea17bb4a4bd43678962d8fb5f2b11c47"
+  "size": 101941,
+  "sha256": "819bf1445b1f44f0a5d03a88ffe934e31109b4a2dc2ceb28c370cde3dfe5e2b3"
  },
  {
-  "id": "zenova-graphite-lines",
-  "name": "Zenova Graphite Lines",
-  "category": "Lines",
+  "id": "zenova-ridge-light",
+  "name": "Zenova Ridge Light",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 86847,
-  "sha256": "68f4235c21d38a0e9b0f4004e57c548e0915a95ec74bf051c8e2f4b6fee21ebc"
+  "size": 90076,
+  "sha256": "b33adc2c8e215399ce4f346bfc6590c889f268594d6f552dbe6224439c0f569f"
  },
  {
-  "id": "zenova-green-z",
-  "name": "Zenova Green Z",
-  "category": "Large Z",
+  "id": "zenova-ember-dark",
+  "name": "Zenova Ember Dark",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 44677,
-  "sha256": "3258166f999b49c12303461079a8be35dbf09159d4e70cb20db2b1d37fad9b87"
+  "size": 110947,
+  "sha256": "3b40c4802a93b5fe40913ad253ffb27353f600ec7096c9d4526ae993a7f6062e"
  },
  {
-  "id": "zenova-green-lines",
-  "name": "Zenova Green Lines",
-  "category": "Lines",
+  "id": "zenova-ember-light",
+  "name": "Zenova Ember Light",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 116540,
-  "sha256": "dc153001022832fcda3584414485b4687a613918ac744734836b748868004893"
+  "size": 95322,
+  "sha256": "361e15ecf00ab6c2ad54378a92fba088c9adb3efbb67537a095c512643fc2878"
  },
  {
-  "id": "zenova-orange-z",
-  "name": "Zenova Orange Z",
-  "category": "Large Z",
+  "id": "zenova-bloom-dark",
+  "name": "Zenova Bloom Dark",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 50222,
-  "sha256": "01b5b9abc631065d7e7f723b0b2b1a33dd50b9306c0b44b5e22685700f971984"
+  "size": 106374,
+  "sha256": "b54a5c0fb443b2ceb5cee26e569e23319ea77e24915a86bccb8caf4fd4aac62b"
  },
  {
-  "id": "zenova-orange-lines",
-  "name": "Zenova Orange Lines",
-  "category": "Lines",
+  "id": "zenova-bloom-light",
+  "name": "Zenova Bloom Light",
+  "category": "Scenes",
   "credit": "Zenova",
-  "size": 134538,
-  "sha256": "d457703c6dd22aeea9722ae1617617f4ac25d65ddcd7cf18ba2512696cc4e361"
- },
- {
-  "id": "zenova-red-z",
-  "name": "Zenova Red Z",
-  "category": "Large Z",
-  "credit": "Zenova",
-  "size": 48019,
-  "sha256": "bf6d6f185b3d2aab3ce21022219da47502448a7ee499a2eb8ab8ae968db1de41"
- },
- {
-  "id": "zenova-red-lines",
-  "name": "Zenova Red Lines",
-  "category": "Lines",
-  "credit": "Zenova",
-  "size": 132467,
-  "sha256": "9db82463883464979177d62575f36d1d1403bb97edbb8d8a640873f3d41a93fe"
- },
- {
-  "id": "zenova-purple-z",
-  "name": "Zenova Purple Z",
-  "category": "Large Z",
-  "credit": "Zenova",
-  "size": 43834,
-  "sha256": "b47a4114924753da15da1b068862f6e7f746a897bc446e7cd873de579ca50768"
- },
- {
-  "id": "zenova-purple-lines",
-  "name": "Zenova Purple Lines",
-  "category": "Lines",
-  "credit": "Zenova",
-  "size": 116927,
-  "sha256": "c2bac6c36c87c71bac7280f153fd9c0f023b89b05353d3237c1c533f5ae0e975"
+  "size": 92359,
+  "sha256": "68d20cc183da01c1409bd45cad7d2a5aefce524df5bfe69787f9e8a86a76e1c2"
  }
 ]
