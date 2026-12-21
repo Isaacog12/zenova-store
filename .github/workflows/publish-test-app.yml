@@ -1,0 +1,65 @@
+name: Publish Zenova Store test app
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "test-app/**"
+      - ".github/workflows/publish-test-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Build and inspect test package
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          chmod 0755 test-app/usr/bin/zenova-hello
+          dpkg-deb --build --root-owner-group test-app dist/zenova-hello_0.1.0_all.deb
+          dpkg-deb --info dist/zenova-hello_0.1.0_all.deb
+          dpkg-deb --contents dist/zenova-hello_0.1.0_all.deb
+          test "$(dpkg-deb -f dist/zenova-hello_0.1.0_all.deb Package)" = "zenova-hello"
+          test "$(dpkg-deb -f dist/zenova-hello_0.1.0_all.deb Version)" = "0.1.0"
+          test "$(dpkg-deb -f dist/zenova-hello_0.1.0_all.deb Architecture)" = "all"
+          mkdir -p dist/catalogue
+          cat > dist/catalog.json <<'JSON'
+          {
+            "schema": 1,
+            "name": "Zenova Hello",
+            "app_id": "name.zenova.Hello",
+            "package": "zenova-hello",
+            "version": "0.1.0",
+            "summary": "A small test app for Zenova Store",
+            "description": "A harmless demonstration app used to verify Store discovery, installation, launch and removal.",
+            "categories": ["Utility"],
+            "icon": "applications-utilities",
+            "asset": "zenova-hello_0.1.0_all.deb"
+          }
+          JSON
+          sha256sum dist/zenova-hello_0.1.0_all.deb > dist/SHA256SUMS
+          python3 -m json.tool dist/catalog.json >/dev/null
+
+      - name: Publish isolated prerelease on the CI runner fork
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          TAG="zenova-store-apps-test"
+          NOTES="Zenova Store test catalogue release. Contains only the harmless Zenova Hello demo package. This is a prerelease for installation-flow testing, not an OS component update."
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/zenova-hello_0.1.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Zenova Store test apps" --notes "$NOTES" --prerelease
+          else
+            gh release create "$TAG" dist/zenova-hello_0.1.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store test apps" --notes "$NOTES" --prerelease
+          fi
