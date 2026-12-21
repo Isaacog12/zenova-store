@@ -83,8 +83,12 @@ def validate_app(root: Path) -> tuple[dict[str, str], dict[str, str], Path, str]
         path.read_text(encoding="utf-8", errors="replace")
         for path in source_files if path.is_file()
     )
-    if app_id not in source_text:
-        raise ValueError(f"{root}: GTK/Adw application_id must be {app_id}")
+    application_id_patterns = (
+        rf'application_id\\s*=\\s*["\\']{re.escape(app_id)}["\\']',
+        rf'window\\(\\s*["\\']{re.escape(app_id)}["\\']\\s*,',
+    )
+    if not any(re.search(pattern, source_text) for pattern in application_id_patterns):
+        raise ValueError(f"{root}: GTK/Adw application_id must be exactly {app_id}")
     title_patterns = (
         rf'title\s*=\s*["\']{re.escape(human_name)}["\']',
         rf'window\(\s*["\']{re.escape(app_id)}["\']\s*,\s*["\']{re.escape(human_name)}["\']',
