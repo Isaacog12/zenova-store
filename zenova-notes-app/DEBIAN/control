@@ -4,7 +4,7 @@ Section: editors
 Priority: optional
 Architecture: all
 Maintainer: Zenova OS <packages@zenova.invalid>
-Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, libgtk-3-bin
 Description: Simple offline notes for Zenova
  Create, organise, search and export personal notes locally.
  No account, network connection or cloud service is required.
