@@ -1,7 +1,10 @@
 """Tests for Zenova Notes local persistence and export."""
+import sys
 import tempfile
 import unittest
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "zenova-notes-app/usr/lib/zenova-notes"))
 from zenova_notes.storage import NotesStore
 
 class NotesStorageTests(unittest.TestCase):
@@ -34,5 +37,6 @@ class NotesStorageTests(unittest.TestCase):
     def test_export_missing_note_fails(self):
         with self.assertRaises(KeyError):
             self.store.export_markdown(999)
+
 if __name__ == "__main__":
     unittest.main()
