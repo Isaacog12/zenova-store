@@ -34,7 +34,7 @@ jobs:
           dpkg-deb --build --root-owner-group test-app dist/zenova-hello_0.1.0_all.deb
           dpkg-deb --build --root-owner-group zenova-notes-app dist/zenova-notes_1.0.0_all.deb
           dpkg-deb --build --root-owner-group zenova-care-app dist/zenova-care_1.0.0_all.deb
-          dpkg-deb --build --root-owner-group zenova-gallery-app dist/zenova-gallery_0.2.0_all.deb
+          dpkg-deb --build --root-owner-group zenova-gallery-app dist/zenova-wallpapers_1.0.0_all.deb
           for package in dist/*.deb; do
             dpkg-deb --info "$package"
             dpkg-deb --contents "$package"
@@ -45,7 +45,7 @@ jobs:
           test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Version)" = "1.0.0"
           test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Architecture)" = "all"
           test "$(dpkg-deb -f dist/zenova-care_1.0.0_all.deb Package)" = "zenova-care"
-          test "$(dpkg-deb -f dist/zenova-gallery_0.2.0_all.deb Package)" = "zenova-gallery"
+          test "$(dpkg-deb -f dist/zenova-gallery_0.2.0_all.deb Package)" = "zenova-wallpapers"
           python3 - <<'PY'
           import ast
           from pathlib import Path
@@ -89,7 +89,7 @@ jobs:
                 "categories": ["System", "Utility"], "icon": "name.zenova.Care", "asset": "zenova-care_1.0.0_all.deb"
               },
               {
-                "name": "Zenova Wallpapers", "app_id": "name.zenova.Wallpapers", "package": "zenova-gallery", "version": "0.2.0",
+                "name": "Zenova Wallpapers", "app_id": "name.zenova.Wallpapers", "package": "zenova-wallpapers", "version": "1.0.0",
                 "summary": "Browse, download and apply Dark and Light wallpapers",
                 "description": "Browse a curated wallpaper collection, filter by Dark or Light, download images with checksum verification, and apply desktop or lock-screen backgrounds.",
                 "categories": ["Graphics", "Utility"], "icon": "preferences-desktop-wallpaper", "asset": "zenova-gallery_0.2.0_all.deb"

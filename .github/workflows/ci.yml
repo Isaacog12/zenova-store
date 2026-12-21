@@ -42,7 +42,7 @@ jobs:
           dpkg-deb --build --root-owner-group zenova-care-app /tmp/zenova-care.deb
           dpkg-deb --build --root-owner-group zenova-gallery-app /tmp/zenova-wallpapers.deb
           test "$(dpkg-deb -f /tmp/zenova-care.deb Package)" = "zenova-care"
-          test "$(dpkg-deb -f /tmp/zenova-wallpapers.deb Package)" = "zenova-gallery"
+          test "$(dpkg-deb -f /tmp/zenova-wallpapers.deb Package)" = "zenova-wallpapers"
           dpkg-deb --contents /tmp/zenova-care.deb
           dpkg-deb --contents /tmp/zenova-wallpapers.deb
 

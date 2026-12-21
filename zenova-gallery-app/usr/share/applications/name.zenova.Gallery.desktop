@@ -2,6 +2,6 @@
 Type=Application
 Name=Zenova Wallpapers
 Comment=Download and apply wallpapers
-Exec=zenova-gallery
+Exec=zenova-wallpapers
 Icon=preferences-desktop-wallpaper
 Categories=Graphics;
