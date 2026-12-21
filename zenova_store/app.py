@@ -477,7 +477,9 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _load_visible_icons(self, flow: Gtk.FlowBox) -> bool:
         scroller = flow.get_parent()
-        if not isinstance(scroller, Gtk.ScrolledWindow):
+        while scroller is not None and not isinstance(scroller, Gtk.ScrolledWindow):
+            scroller = scroller.get_parent()
+        if scroller is None:
             return GLib.SOURCE_REMOVE
         viewport_height = scroller.get_height()
         for record_flow, child, icon, app in tuple(self._icon_records):
