@@ -113,6 +113,21 @@ def load_online_apps(timeout: int = 8) -> list[App]:
     catalogue_asset = assets.get("catalog.json")
     if not catalogue_asset or not catalogue_asset.get("browser_download_url"):
         raise ValueError("The test release does not contain catalog.json.")
+    checksums: dict[str, str] = {}
+    checksum_asset = assets.get("SHA256SUMS")
+    if checksum_asset and checksum_asset.get("browser_download_url"):
+        request = urllib.request.Request(
+            checksum_asset["browser_download_url"],
+            headers={"User-Agent": USER_AGENT},
+        )
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            checksum_payload = response.read(32 * 1024 + 1)
+        if len(checksum_payload) > 32 * 1024:
+            raise ValueError("The Zenova package checksum list exceeds the size limit.")
+        for line in checksum_payload.decode("utf-8").splitlines():
+            parts = line.split()
+            if len(parts) == 2 and len(parts[0]) == 64:
+                checksums[parts[1].lstrip("*")] = parts[0].lower()
     request = urllib.request.Request(
         catalogue_asset["browser_download_url"],
         headers={"User-Agent": USER_AGENT},
@@ -132,6 +147,10 @@ def load_online_apps(timeout: int = 8) -> list[App]:
         digest = asset.get("digest", "") if asset else ""
         if not asset or not asset.get("browser_download_url"):
             continue
+        if not isinstance(digest, str) or not digest.startswith("sha256:"):
+            digest = checksums.get(str(item.get("asset", "")), "")
+            if digest:
+                digest = "sha256:" + digest
         if not isinstance(digest, str) or not digest.startswith("sha256:"):
             continue
         package = item.get("package", "")
