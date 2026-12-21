@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>name.zenova.Hello</id>
+  <name>Zenova Hello</name>
+  <summary>A small test app for Zenova Store</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>A harmless demonstration application used to verify that Zenova Store can discover, install, launch and remove software.</p>
+  </description>
+  <launchable type="desktop-id">name.zenova.Hello.desktop</launchable>
+  <categories><category>Utility</category></categories>
+  <provides><binary>zenova-hello</binary></provides>
+  <pkgname>zenova-hello</pkgname>
+  <releases><release version="0.1.0" date="2026-12-21"/></releases>
+</component>
