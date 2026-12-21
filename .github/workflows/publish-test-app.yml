@@ -6,7 +6,8 @@ on:
       - main
     paths:
       - "test-app/**"
-      - "zenova-notes-app/**"
+      - "*-app/**"
+      - "tools/build_feed.py"
       - ".github/workflows/publish-test-app.yml"
   workflow_dispatch:
 
@@ -20,75 +21,23 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
-      - name: Build and inspect application packages
-        shell: bash
+      - name: Build application packages and feed
         run: |
           set -euo pipefail
-          mkdir -p dist
-          chmod 0755 test-app/usr/bin/zenova-hello
-          chmod 0755 zenova-notes-app/usr/bin/zenova-notes
-          dpkg-deb --build --root-owner-group test-app dist/zenova-hello_0.1.0_all.deb
-          dpkg-deb --build --root-owner-group zenova-notes-app dist/zenova-notes_1.0.0_all.deb
-          for package in dist/*.deb; do
-            dpkg-deb --info "$package"
-            dpkg-deb --contents "$package"
-          done
-          test "$(dpkg-deb -f dist/zenova-hello_0.1.0_all.deb Package)" = "zenova-hello"
-          test "$(dpkg-deb -f dist/zenova-hello_0.1.0_all.deb Version)" = "0.1.0"
-          test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Package)" = "zenova-notes"
-          test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Version)" = "1.0.0"
-          test "$(dpkg-deb -f dist/zenova-notes_1.0.0_all.deb Architecture)" = "all"
-          python3 - <<'PY'
-          import ast
-          from pathlib import Path
-          for path in Path("zenova-notes-app/usr/lib/zenova-notes/zenova_notes").glob("*.py"):
-              ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
-          ast.parse(Path("zenova-notes-app/usr/bin/zenova-notes").read_text(), filename="zenova-notes")
-          PY
-          mkdir -p dist/catalogue
-          cat > dist/catalog.json <<'JSON'
-          {
-            "schema": 1,
-            "apps": [
-              {
-                "name": "Zenova Hello",
-                "app_id": "name.zenova.Hello",
-                "package": "zenova-hello",
-                "version": "0.1.0",
-                "summary": "A small test app for Zenova Store",
-                "description": "A harmless demonstration app used to verify Store discovery, installation, launch and removal.",
-                "categories": ["Utility"],
-                "icon": "applications-utilities",
-                "asset": "zenova-hello_0.1.0_all.deb"
-              },
-              {
-                "name": "Zenova Notes",
-                "app_id": "name.zenova.Notes",
-                "package": "zenova-notes",
-                "version": "1.0.0",
-                "summary": "Private, offline-first notes for Zenova",
-                "description": "Create, organise and search notes, save edits automatically on this device, and export notes as Markdown. No account or internet connection required.",
-                "categories": ["Office", "Utility"],
-                "icon": "name.zenova.Notes",
-                "asset": "zenova-notes_1.0.0_all.deb"
-              }
-            ]
-          }
-          JSON
-          sha256sum dist/*.deb > dist/SHA256SUMS
-          python3 -m json.tool dist/catalog.json >/dev/null
+          python3 tools/build_feed.py
+          (cd dist && sha256sum *.deb > SHA256SUMS)
 
-      - name: Publish isolated prerelease on the CI runner fork
+      - name: Publish isolated prerelease 
         env:
           GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
           TAG="zenova-store-apps-test"
-          NOTES="Zenova Store application catalogue prerelease. Includes Zenova Hello (safe Store test app) and Zenova Notes (offline local notes). This is a Store app feed, not an OS component update."
+          NOTES="Zenova Store application catalogue prerelease. This is a Store app feed, not an OS component update."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/zenova-hello_0.1.0_all.deb dist/zenova-notes_1.0.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           else
-            gh release create "$TAG" dist/zenova-hello_0.1.0_all.deb dist/zenova-notes_1.0.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
+            gh release create "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           fi
