@@ -256,7 +256,10 @@ class StoreWindow(Adw.ApplicationWindow):
         self.results_scroller = Gtk.ScrolledWindow()
         self.results_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.results_scroller.set_vexpand(True)
-        self.results_scroller.set_child(self.results)
+        self.results_clamp = Adw.Clamp()
+        self.results_clamp.set_maximum_size(1140)
+        self.results_clamp.set_child(self.results)
+        self.results_scroller.set_child(self.results_clamp)
         self.results_scroller.get_vadjustment().connect(
             "value-changed", lambda *_: GLib.idle_add(self._load_visible_icons, self.results)
         )
@@ -302,7 +305,10 @@ class StoreWindow(Adw.ApplicationWindow):
         self.installed_scroller = Gtk.ScrolledWindow()
         self.installed_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.installed_scroller.set_vexpand(True)
-        self.installed_scroller.set_child(self.installed_results)
+        self.installed_clamp = Adw.Clamp()
+        self.installed_clamp.set_maximum_size(1140)
+        self.installed_clamp.set_child(self.installed_results)
+        self.installed_scroller.set_child(self.installed_clamp)
         self.installed_scroller.get_vadjustment().connect(
             "value-changed", lambda *_: GLib.idle_add(self._load_visible_icons, self.installed_results)
         )
