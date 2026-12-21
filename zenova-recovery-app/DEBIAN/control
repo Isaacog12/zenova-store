@@ -4,6 +4,6 @@ Section: utils
 Priority: optional
 Architecture: all
 Maintainer: Zenova OS <packages@zenova.invalid>
-Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec, polkitd
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, pkexec, polkitd, libgtk-3-bin
 Description: Repair packages and copy your files
  Recovery for Zenova OS.
