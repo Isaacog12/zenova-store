@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio, Gtk, Pango
 
 from .catalog import App, search_apps
 
@@ -114,16 +114,12 @@ class StoreWindow(Adw.ApplicationWindow):
     def _build_titlebar(self) -> None:
         """Use a real GTK title bar and native window-control widgets."""
         header = Adw.HeaderBar()
-        header.set_show_title(True)
+        # Libadwaita places native minimize, maximize/restore and close controls
+        # according to the desktop window manager's decoration layout.
+        header.set_show_start_title_buttons(True)
+        header.set_show_end_title_buttons(True)
         title = Adw.WindowTitle(title="Zenova Store", subtitle="Discover applications")
         header.set_title_widget(title)
-
-        # Gtk.WindowControls delegates the actual minimize, maximize/restore and
-        # close actions to the desktop window manager.
-        start_controls = Gtk.WindowControls.new(Gtk.PackType.START)
-        end_controls = Gtk.WindowControls.new(Gtk.PackType.END)
-        header.pack_start(start_controls)
-        header.pack_end(end_controls)
         self.set_titlebar(header)
 
     def _page_container(self) -> Gtk.Box:
@@ -268,7 +264,7 @@ class StoreWindow(Adw.ApplicationWindow):
         summary = Gtk.Label(label=summary_text, xalign=0, yalign=0, wrap=True)
         summary.add_css_class("dim-label")
         summary.set_lines(3)
-        summary.set_ellipsize(3)
+        summary.set_ellipsize(Pango.EllipsizeMode.END)
         summary.set_vexpand(True)
         card.append(summary)
 
