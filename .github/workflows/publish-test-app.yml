@@ -25,7 +25,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/build_feed.py
-          (cd dist && sha256sum *.deb catalog.json icons/*.svg > SHA256SUMS)
+          (cd dist && sha256sum *.deb catalog.json > SHA256SUMS)
+          for icon in dist/icons/*.svg; do sha256sum "$icon" | sed 's#  dist/icons/#  #' >> dist/SHA256SUMS; done
 
       - name: Publish isolated prerelease 
         env:
