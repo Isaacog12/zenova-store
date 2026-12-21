@@ -508,8 +508,7 @@ class StoreWindow(Adw.ApplicationWindow):
                 return
         except Exception:
             pass
-        fallback = app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        GLib.idle_add(icon.set_from_icon_name, fallback)
+        GLib.idle_add(icon.set_from_icon_name, "application-x-executable")
 
     @staticmethod
     def _set_icon_texture(icon: Gtk.Image, texture: Gdk.Texture):
@@ -525,6 +524,37 @@ class StoreWindow(Adw.ApplicationWindow):
             desktop_app.launch([], None)
         except GLib.Error as exc:
             self.catalogue_status.set_text(f"Could not open {app.name}: {exc}")
+
+    def _populate_apps(self, query: str, category: str = "") -> None:
+        self._clear_flow(self.results)
+        needle = query.casefold().strip()
+        selected_category = category.casefold().strip()
+        apps = [
+            app for app in self._apps
+            if app.download_url
+            and app.package not in self._installed_packages
+            and (not needle or needle in " ".join(
+                (app.app_id, app.name, app.summary, app.package)
+            ).casefold())
+            and (not selected_category or selected_category in {
+                item.casefold() for item in app.categories
+            })
+        ]
+        for app in apps:
+            self._append_app_card(self.results, app, installed=False)
+        if not apps:
+            message = (
+                "The online app feed is unavailable. Check your connection and retry."
+                if self._catalogue_error else
+                ("No matching apps found. Try another search." if needle else
+                 ("No apps are available yet." if not self._apps else
+                  "All available apps are already installed."))
+            )
+            empty = Gtk.Label(label=message, wrap=True, justify=Gtk.Justification.CENTER)
+            empty.add_css_class("dim-label")
+            empty.set_margin_top(30)
+            self.results.append(empty)
+        GLib.idle_add(self._load_visible_icons, self.results)
 
     def _populate_categories(self) -> None:
         self._clear_flow(self.category_grid)
