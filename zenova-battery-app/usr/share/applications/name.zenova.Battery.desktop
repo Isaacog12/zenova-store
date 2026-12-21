@@ -5,3 +5,4 @@ Comment=Battery health and power saver
 Exec=zenova-battery
 Icon=name.zenova.Battery
 Categories=Utility;
+StartupWMClass=name.zenova.Battery
