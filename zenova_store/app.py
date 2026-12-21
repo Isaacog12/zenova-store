@@ -33,8 +33,14 @@ class StoreWindow(Adw.ApplicationWindow):
 
         self._build_titlebar()
 
+        # AdwApplicationWindow manages its own decorations. Put the header bar
+        # in an Adw.ToolbarView instead of calling Gtk.Window.set_titlebar().
+        self.toolbar_view = Adw.ToolbarView()
+        self.toolbar_view.add_top_bar(self.headerbar)
+        self.set_content(self.toolbar_view)
+
         shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        self.set_content(shell)
+        self.toolbar_view.set_content(shell)
 
         self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         self.sidebar.set_size_request(228, -1)
@@ -78,8 +84,6 @@ class StoreWindow(Adw.ApplicationWindow):
             button.connect("toggled", self._navigation_toggled, label)
             self.sidebar.append(button)
             self.nav_buttons[label] = button
-        self.nav_buttons["Discover"].set_active(True)
-
         spacer = Gtk.Box()
         spacer.set_vexpand(True)
         self.sidebar.append(spacer)
@@ -110,17 +114,20 @@ class StoreWindow(Adw.ApplicationWindow):
         )
 
         self._refresh_catalogue()
+        # Activate navigation only after the stack and all pages exist; the
+        # toggled callback switches the visible stack child immediately.
+        self.nav_buttons["Discover"].set_active(True)
 
     def _build_titlebar(self) -> None:
-        """Use a real GTK title bar and native window-control widgets."""
+        """Build the Libadwaita header bar inside the application content."""
         header = Adw.HeaderBar()
-        # Libadwaita places native minimize, maximize/restore and close controls
-        # according to the desktop window manager's decoration layout.
+        # Adw.ToolbarView hosts the header bar while AdwApplicationWindow
+        # retains responsibility for its native window decorations.
         header.set_show_start_title_buttons(True)
         header.set_show_end_title_buttons(True)
         title = Adw.WindowTitle(title="Zenova Store", subtitle="Discover applications")
         header.set_title_widget(title)
-        self.set_titlebar(header)
+        self.headerbar = header
 
     def _page_container(self) -> Gtk.Box:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
