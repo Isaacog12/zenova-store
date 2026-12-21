@@ -240,12 +240,21 @@ class StoreWindow(Adw.ApplicationWindow):
         self._populate_apps(entry.get_text())
 
     def _refresh_catalogue(self) -> None:
-        self._apps = search_apps()
+        self.catalogue_status.set_text("Refreshing local and Zenova online catalogues…")
+        threading.Thread(target=self._load_catalogue_worker, daemon=True).start()
+
+    def _load_catalogue_worker(self) -> None:
+        apps = search_apps()
+        GLib.idle_add(self._catalogue_loaded, apps)
+
+    def _catalogue_loaded(self, apps: list[App]):
+        self._apps = apps
         self.catalogue_status.set_text(
-            f"{len(self._apps)} applications available from the local AppStream catalogue"
+            f"{len(self._apps)} applications available across local and Zenova catalogues"
         )
-        self._populate_apps("")
+        self._populate_apps(self.search_entry.get_text())
         self._populate_categories()
+        return GLib.SOURCE_REMOVE
 
     def _clear_flow(self, flow: Gtk.FlowBox) -> None:
         while child := flow.get_first_child():
