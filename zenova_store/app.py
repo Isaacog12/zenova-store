@@ -5,13 +5,11 @@ import os
 import sys
 import threading
 
-from gi.repository import GLib
-
 import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk, Pango
+from gi.repository import Adw, Gio, GLib, Gtk, Pango
 
 from .catalog import App, search_apps
 from .transactions import (
