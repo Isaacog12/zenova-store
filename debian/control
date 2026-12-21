@@ -8,6 +8,6 @@ Rules-Requires-Root: no
 
 Package: zenova-store
 Architecture: all
-Depends: ${misc:Depends}, ${python3:Depends}, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, appstream, appstream-data
+Depends: ${misc:Depends}, ${python3:Depends}, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1
 Description: Zenova desktop application store
  Discover applications from the system AppStream catalogue.
