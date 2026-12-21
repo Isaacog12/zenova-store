@@ -112,5 +112,5 @@ jobs:
             gh release upload "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           else
-            gh release create "$TAG" dist/zenova-hello_0.1.0_all.deb dist/zenova-notes_1.0.0_all.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
+            gh release create "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           fi
