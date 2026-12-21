@@ -74,7 +74,24 @@ def prepare_install(app: App) -> tuple[str, str]:
         raise
 
 
-def execute_install(path: str) -> str:
+def _operations(output: str) -> list[str]:
+    return [
+        line for line in output.splitlines()
+        if line.startswith(("Inst ", "Remv ", "Conf "))
+    ]
+
+
+def execute_install(path: str, approved_plan: str) -> str:
+    check = subprocess.run(
+        ["apt-get", "-s", "--no-remove", "--no-install-recommends", "install", path],
+        text=True, capture_output=True, timeout=180, check=False,
+    )
+    if check.returncode or _operations(check.stdout) != _operations(approved_plan):
+        raise RuntimeError(
+            "APT's installation plan changed after your review. Nothing was installed. "
+            "Refresh the catalogue and review the new plan.\\n"
+            + (check.stdout + "\\n" + check.stderr)[-5000:]
+        )
     result = subprocess.run(
         ["pkexec", "apt-get", "install", "-y", "--no-remove",
          "--no-install-recommends", path],
@@ -107,9 +124,26 @@ def prepare_remove(package: str) -> str:
     return simulation.stdout[-7000:]
 
 
-def execute_remove(package: str) -> str:
+def execute_remove(package: str, approved_plan: str) -> str:
     if not PACKAGE_RE.fullmatch(package):
         raise ValueError("The package name is invalid.")
+    check = subprocess.run(
+        ["apt-get", "-s", "remove", "--no-auto-remove", "--", package],
+        text=True, capture_output=True, timeout=180, check=False,
+    )
+    removals = [
+        line.split()[1] for line in check.stdout.splitlines()
+        if line.startswith("Remv ") and len(line.split()) > 1
+    ]
+    if (
+        check.returncode
+        or removals != [package]
+        or _operations(check.stdout) != _operations(approved_plan)
+    ):
+        raise RuntimeError(
+            "APT's removal plan changed after your review. Nothing was removed.\\n"
+            + (check.stdout + "\\n" + check.stderr)[-5000:]
+        )
     result = subprocess.run(
         ["pkexec", "apt-get", "remove", "-y", "--no-auto-remove", "--", package],
         text=True, capture_output=True, timeout=900, check=False,
