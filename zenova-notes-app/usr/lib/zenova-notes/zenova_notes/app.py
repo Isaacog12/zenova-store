@@ -3,7 +3,7 @@ from __future__ import annotations
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, Gtk, GLib
+from gi.repository import Adw, Gio, Gtk, GLib, Pango
 from zenova_notes.storage import NotesStore
 
 class NotesWindow(Adw.ApplicationWindow):
@@ -127,7 +127,7 @@ class NotesWindow(Adw.ApplicationWindow):
             preview = Gtk.Label(label=(note["body"].strip().splitlines() or ["No additional text"])[0][:72], xalign=0)
             preview.add_css_class("dim-label")
             preview.add_css_class("caption")
-            preview.set_ellipsize(3)
+            preview.set_ellipsize(Pango.EllipsizeMode.END)
             box.append(title); box.append(preview)
             row.set_child(box)
             self.note_list.append(row)
