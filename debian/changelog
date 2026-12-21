@@ -1,0 +1,5 @@
+zenova-store (0.1.0) unstable; urgency=medium
+
+  * Initial Zenova Store application skeleton.
+
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 10:00:00 +0000
