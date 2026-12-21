@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Notes
+Comment=Private offline notes for Zenova
+Exec=zenova-notes
+Icon=name.zenova.Notes
+Terminal=false
+Categories=Office;Utility;TextEditor;
+StartupNotify=true
