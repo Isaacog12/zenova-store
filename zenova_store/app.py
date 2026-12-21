@@ -1,7 +1,11 @@
 """GTK4/Libadwaita interface for the Zenova application store."""
 from __future__ import annotations
 
+import os
 import sys
+import threading
+
+from gi.repository import GLib
 
 import gi
 
@@ -10,6 +14,10 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, Gtk, Pango
 
 from .catalog import App, search_apps
+from .transactions import (
+    execute_install, execute_remove, package_installed,
+    prepare_install, prepare_remove,
+)
 
 
 NAV_ITEMS = (
@@ -30,6 +38,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.set_decorated(True)
         self._apps: list[App] = []
         self._active_category = ""
+        self._transaction_busy = False
 
         self._build_titlebar()
 
@@ -276,16 +285,32 @@ class StoreWindow(Adw.ApplicationWindow):
         card.append(summary)
 
         actions = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        details = Gtk.Button(label="View details")
+        details = Gtk.Button(label="Details")
         details.set_hexpand(True)
         details.connect("clicked", self._show_details, app)
         actions.append(details)
+        if app.download_url:
+            installed = package_installed(app.package)
+            action = Gtk.Button(label="Remove" if installed else "Install")
+            action.add_css_class("destructive-action" if installed else "suggested-action")
+            action.connect("clicked", self._start_app_action, app)
+            actions.append(action)
         card.append(actions)
         return card
 
     def _populate_apps(self, query: str, category: str = "") -> None:
         self._clear_flow(self.results)
-        apps = search_apps(query, category=category) if category else search_apps(query)
+        needle = query.casefold().strip()
+        selected_category = category.casefold().strip()
+        apps = [
+            app for app in self._apps
+            if (not needle or needle in " ".join(
+                (app.app_id, app.name, app.summary, app.package)
+            ).casefold())
+            and (not selected_category or selected_category in {
+                item.casefold() for item in app.categories
+            })
+        ]
         if self._active_category:
             self.catalogue_status.set_text(
                 f"{len(apps)} applications in {self._active_category}"
@@ -360,6 +385,118 @@ class StoreWindow(Adw.ApplicationWindow):
         self._populate_apps("", category)
         self.nav_buttons["Discover"].set_active(True)
         self.stack.set_visible_child_name("discover")
+
+    def _start_app_action(self, button: Gtk.Button, app: App) -> None:
+        if self._transaction_busy:
+            return
+        self._transaction_busy = True
+        button.set_sensitive(False)
+        installed = package_installed(app.package)
+        self.catalogue_status.set_text(
+            f"Preparing {'removal' if installed else 'installation'} for {app.name}…"
+        )
+        worker = self._prepare_remove_worker if installed else self._prepare_install_worker
+        threading.Thread(target=worker, args=(app,), daemon=True).start()
+
+    def _prepare_install_worker(self, app: App) -> None:
+        try:
+            path, plan = prepare_install(app)
+            GLib.idle_add(self._confirm_install, app, path, plan)
+        except Exception as exc:
+            GLib.idle_add(self._transaction_finished, False, str(exc))
+
+    def _prepare_remove_worker(self, app: App) -> None:
+        try:
+            plan = prepare_remove(app.package)
+            GLib.idle_add(self._confirm_remove, app, plan)
+        except Exception as exc:
+            GLib.idle_add(self._transaction_finished, False, str(exc))
+
+    def _confirm_install(self, app: App, path: str, plan: str):
+        dialog = Adw.MessageDialog(
+            transient_for=self,
+            heading=f"Install {app.name}?",
+            body="Review the APT transaction below. Installation will not continue unless you approve it.",
+        )
+        details = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        details.get_buffer().set_text(plan)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_min_content_height(180)
+        scroller.set_child(details)
+        dialog.set_extra_child(scroller)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("install", "Install")
+        dialog.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("cancel")
+        dialog.connect("response", self._install_response, app, path)
+        dialog.present()
+        return GLib.SOURCE_REMOVE
+
+    def _install_response(self, dialog, response: str, app: App, path: str) -> None:
+        dialog.close()
+        if response != "install":
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+            self._transaction_finished(False, "Installation cancelled.")
+            return
+        self.catalogue_status.set_text(f"Installing {app.name}…")
+        threading.Thread(target=self._install_worker, args=(app, path), daemon=True).start()
+
+    def _install_worker(self, app: App, path: str) -> None:
+        try:
+            output = execute_install(path)
+            GLib.idle_add(self._transaction_finished, True, f"{app.name} installed successfully.\n{output}")
+        except Exception as exc:
+            GLib.idle_add(self._transaction_finished, False, str(exc))
+        finally:
+            try:
+                os.unlink(path)
+            except OSError:
+                pass
+
+    def _confirm_remove(self, app: App, plan: str):
+        dialog = Adw.MessageDialog(
+            transient_for=self,
+            heading=f"Remove {app.name}?",
+            body="APT must remove only this application. Review the plan before approving removal.",
+        )
+        details = Gtk.TextView(editable=False, cursor_visible=False, wrap_mode=Gtk.WrapMode.WORD_CHAR)
+        details.get_buffer().set_text(plan)
+        scroller = Gtk.ScrolledWindow()
+        scroller.set_min_content_height(180)
+        scroller.set_child(details)
+        dialog.set_extra_child(scroller)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("remove", "Remove")
+        dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("cancel")
+        dialog.connect("response", self._remove_response, app)
+        dialog.present()
+        return GLib.SOURCE_REMOVE
+
+    def _remove_response(self, dialog, response: str, app: App) -> None:
+        dialog.close()
+        if response != "remove":
+            self._transaction_finished(False, "Removal cancelled.")
+            return
+        self.catalogue_status.set_text(f"Removing {app.name}…")
+        threading.Thread(target=self._remove_worker, args=(app,), daemon=True).start()
+
+    def _remove_worker(self, app: App) -> None:
+        try:
+            output = execute_remove(app.package)
+            GLib.idle_add(self._transaction_finished, True, f"{app.name} removed successfully.\n{output}")
+        except Exception as exc:
+            GLib.idle_add(self._transaction_finished, False, str(exc))
+
+    def _transaction_finished(self, success: bool, message: str):
+        self._transaction_busy = False
+        self.catalogue_status.set_text(message)
+        if success:
+            self._refresh_catalogue()
+        return GLib.SOURCE_REMOVE
 
     def _show_details(self, _button: Gtk.Button, app: App) -> None:
         dialog = Adw.MessageDialog(
