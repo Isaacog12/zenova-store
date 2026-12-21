@@ -24,6 +24,17 @@ class AppPackagingContractTests(unittest.TestCase):
                 self.assertEqual(icon.name, f"{app_id}.svg")
                 self.assertEqual(control["Architecture"], "all")
 
+    def test_store_launcher_filename_matches_gtk_application_id(self) -> None:
+        desktop = ROOT / "debian/name.zenova.Store.desktop"
+        entry = __import__("tools.build_feed", fromlist=["read_desktop"]).read_desktop(desktop)
+        self.assertEqual(desktop.stem, "name.zenova.Store")
+        self.assertEqual(entry["Name"], "Zenova Store")
+        self.assertEqual(entry["Icon"], desktop.stem)
+        self.assertEqual(entry["StartupWMClass"], desktop.stem)
+        app_source = (ROOT / "zenova_store/app.py").read_text(encoding="utf-8")
+        self.assertIn('application_id="name.zenova.Store"', app_source)
+        self.assertFalse((ROOT / "debian/zenova-store.desktop").exists())
+
     def test_wrong_desktop_icon_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             copied = Path(directory) / "test-app"
