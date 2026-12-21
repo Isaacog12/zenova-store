@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#22b8cf"/><stop offset=".52" stop-color="#4263eb"/><stop offset="1" stop-color="#7950f2"/></linearGradient>
+    <linearGradient id="paper" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#e8edff"/></linearGradient>
+    <filter id="shadow" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="7"/><feOffset dy="6"/><feComponentTransfer><feFuncA type="linear" slope=".25"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect x="12" y="12" width="232" height="232" rx="58" fill="url(#bg)"/>
+  <path d="M73 49h82l34 34v124a12 12 0 0 1-12 12H73a12 12 0 0 1-12-12V61a12 12 0 0 1 12-12z" fill="url(#paper)" filter="url(#shadow)"/>
+  <path d="M155 49v27a8 8 0 0 0 8 8h26" fill="#cbd5ff"/>
+  <path d="M88 112h68M88 137h80M88 162h56" fill="none" stroke="#6879bb" stroke-width="9" stroke-linecap="round"/>
+  <path d="m155 181 25-25 13 13-25 25-17 4z" fill="#7655ed"/>
+</svg>
