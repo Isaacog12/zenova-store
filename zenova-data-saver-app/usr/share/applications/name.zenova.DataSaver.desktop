@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Data Saver
+Comment=Track mobile data and warn before your limit
+Exec=zenova-data-saver
+Icon=name.zenova.DataSaver
+Categories=Utility;

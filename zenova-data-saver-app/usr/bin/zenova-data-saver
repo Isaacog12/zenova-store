@@ -1,0 +1,5 @@
+#!/usr/bin/python3
+import sys
+sys.path.insert(0, "/usr/lib/zenova-data-saver")
+from zenova_data_saver import main
+raise SystemExit(main())

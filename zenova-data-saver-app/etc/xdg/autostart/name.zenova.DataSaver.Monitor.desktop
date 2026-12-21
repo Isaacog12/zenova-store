@@ -1,0 +1,5 @@
+[Desktop Entry]
+Type=Application
+Name=Data Saver monitor
+Exec=zenova-data-saver --monitor
+NoDisplay=true
