@@ -1,0 +1,129 @@
+/* Zenova Store — dark glass desktop theme */
+window {
+  background: #0c1020;
+  color: #f5f5ff;
+}
+.store-header {
+  background: rgba(17, 20, 42, 0.96);
+  border-bottom: 1px solid rgba(160, 150, 255, 0.16);
+  min-height: 58px;
+}
+.store-search {
+  min-width: 360px;
+  border-radius: 18px;
+  background: #20243e;
+  color: #f5f5ff;
+  border: 1px solid rgba(180, 170, 255, 0.14);
+}
+.sidebar {
+  background: linear-gradient(180deg, #191d3a 0%, #11152b 100%);
+  border-right: 1px solid rgba(155, 145, 255, 0.20);
+  padding: 8px 8px;
+}
+.store-brand-icon {
+  -gtk-icon-size: 76px;
+}
+.store-nav-button {
+  min-height: 42px;
+  border-radius: 12px;
+  color: #d9dcf6;
+  margin: 2px 4px;
+  padding: 4px 10px;
+  text-align: left;
+}
+.store-nav-button:hover {
+  background: rgba(132, 91, 255, 0.15);
+}
+.store-nav-button.store-nav-active,
+.store-nav-button:checked {
+  color: #ffffff;
+  background: linear-gradient(100deg, #632be0, #354bd5);
+  box-shadow: 0 5px 18px rgba(68, 55, 190, 0.22);
+}
+.store-hero {
+  min-height: 226px;
+  border-radius: 22px;
+  border: 1px solid rgba(157, 145, 255, 0.25);
+  background: linear-gradient(112deg, #21105f 0%, #3920a5 48%, #075cae 100%);
+  padding: 8px 18px;
+}
+.hero-eyebrow {
+  color: #b9c8ff;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 1.8px;
+}
+.hero-title {
+  color: #ffffff;
+  font-size: 34px;
+  font-weight: 800;
+}
+.hero-subtitle {
+  color: #e0e4ff;
+  font-size: 15px;
+}
+.hero-action {
+  color: #ffffff;
+  background: linear-gradient(100deg, #853cff, #1478ee);
+  border-radius: 18px;
+  padding: 9px 20px;
+  font-weight: 700;
+}
+.hero-action:hover {
+  background: linear-gradient(100deg, #965aff, #328bff);
+}
+.hero-art {
+  color: #d7d2ff;
+  -gtk-icon-size: 112px;
+  padding: 24px;
+}
+.card.app-card {
+  background: linear-gradient(145deg, #1b203b, #171b32);
+  border: 1px solid rgba(155, 155, 220, 0.16);
+  border-radius: 17px;
+  padding: 15px;
+  min-height: 190px;
+}
+.app-card:hover {
+  border-color: rgba(145, 112, 255, 0.55);
+  background: #202544;
+}
+.app-card-icon {
+  color: #bba5ff;
+}
+.app-card-title {
+  color: #f7f6ff;
+  font-weight: 700;
+}
+.category-tile {
+  background: linear-gradient(135deg, #28205f, #1b376e);
+  color: #f5f4ff;
+  border: 1px solid rgba(165, 150, 255, 0.22);
+  border-radius: 15px;
+  padding: 12px;
+}
+.category-tile:hover {
+  background: linear-gradient(135deg, #4b2a9c, #1e5798);
+}
+button.suggested-action {
+  background: linear-gradient(100deg, #6d35e8, #176fe2);
+  color: #ffffff;
+  border-radius: 14px;
+  font-weight: 700;
+}
+button.destructive-action {
+  border-radius: 14px;
+}
+.title-1 {
+  color: #f8f7ff;
+  font-weight: 800;
+}
+.title-2, .title-3, .heading {
+  color: #f3f2ff;
+}
+.dim-label {
+  color: #aeb5d5;
+}
+scrolledwindow {
+  background: transparent;
+}
