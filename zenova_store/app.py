@@ -9,7 +9,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gio, GLib, Gtk, Pango
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from .catalog import App, search_apps
 from .transactions import (
@@ -31,8 +31,10 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def __init__(self, application: Adw.Application) -> None:
         super().__init__(application=application, title="Zenova Store")
-        self.set_default_size(1180, 780)
-        self.set_size_request(760, 560)
+        self.set_default_size(1280, 820)
+        self.set_size_request(820, 600)
+        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
+        self._load_styles()
         self.set_decorated(True)
         self._apps: list[App] = []
         self._active_category = ""
@@ -58,16 +60,23 @@ class StoreWindow(Adw.ApplicationWindow):
         self.sidebar.set_margin_end(12)
         shell.append(self.sidebar)
 
-        brand_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        brand_row.set_margin_start(12)
-        brand_row.set_margin_end(8)
-        brand_row.set_margin_bottom(22)
-        brand_icon = Gtk.Image.new_from_icon_name("system-software-install-symbolic")
-        brand_icon.set_pixel_size(28)
+        brand_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+        brand_row.set_halign(Gtk.Align.CENTER)
+        brand_row.set_margin_top(8)
+        brand_row.set_margin_bottom(26)
+        brand_icon = Gtk.Image.new_from_file(
+            "/usr/share/icons/hicolor/scalable/apps/name.zenova.Store.svg"
+        )
+        brand_icon.set_pixel_size(76)
+        brand_icon.add_css_class("store-brand-icon")
         brand_row.append(brand_icon)
-        brand = Gtk.Label(label="Zenova Store", xalign=0)
+        brand = Gtk.Label(label="Zenova Store", xalign=0.5)
         brand.add_css_class("title-2")
         brand_row.append(brand)
+        tagline = Gtk.Label(label="Discover  •  Install  •  Enjoy", xalign=0.5)
+        tagline.add_css_class("dim-label")
+        tagline.add_css_class("caption")
+        brand_row.append(tagline)
         self.sidebar.append(brand_row)
 
         self.nav_buttons: dict[str, Gtk.ToggleButton] = {}
@@ -76,6 +85,7 @@ class StoreWindow(Adw.ApplicationWindow):
             button.set_has_frame(False)
             button.set_halign(Gtk.Align.FILL)
             button.add_css_class("flat")
+            button.add_css_class("store-nav-button")
             content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             content.set_margin_top(5)
             content.set_margin_bottom(5)
@@ -94,11 +104,12 @@ class StoreWindow(Adw.ApplicationWindow):
         spacer = Gtk.Box()
         spacer.set_vexpand(True)
         self.sidebar.append(spacer)
-        footer = Gtk.Label(label="Discover software for Zenova", xalign=0)
+        footer = Gtk.Label(label="Built for a better experience", xalign=0.5)
         footer.add_css_class("dim-label")
         footer.add_css_class("caption")
-        footer.set_margin_start(12)
-        footer.set_margin_bottom(8)
+        footer.set_margin_start(8)
+        footer.set_margin_end(8)
+        footer.set_margin_bottom(12)
         self.sidebar.append(footer)
 
         self.stack = Gtk.Stack()
@@ -125,15 +136,32 @@ class StoreWindow(Adw.ApplicationWindow):
         # toggled callback switches the visible stack child immediately.
         self.nav_buttons["Discover"].set_active(True)
 
+    def _load_styles(self) -> None:
+        """Load the Store's bundled visual theme without making it mandatory."""
+        css_path = "/usr/share/zenova-store/style.css"
+        if os.path.exists(css_path):
+            provider = Gtk.CssProvider()
+            provider.load_from_path(css_path)
+            display = Gdk.Display.get_default()
+            if display is not None:
+                Gtk.StyleContext.add_provider_for_display(
+                    display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+                )
+            self._css_provider = provider
+
     def _build_titlebar(self) -> None:
-        """Build the Libadwaita header bar inside the application content."""
+        """Build a compact search-led header with native window controls."""
         header = Adw.HeaderBar()
-        # Adw.ToolbarView hosts the header bar while AdwApplicationWindow
-        # retains responsibility for its native window decorations.
+        header.add_css_class("store-header")
         header.set_show_start_title_buttons(True)
         header.set_show_end_title_buttons(True)
-        title = Adw.WindowTitle(title="Zenova Store", subtitle="Discover applications")
-        header.set_title_widget(title)
+        self.search_entry = Gtk.SearchEntry()
+        self.search_entry.set_placeholder_text("Search apps…")
+        self.search_entry.set_size_request(420, -1)
+        self.search_entry.set_hexpand(True)
+        self.search_entry.add_css_class("store-search")
+        self.search_entry.connect("search-changed", self._search_changed)
+        header.set_title_widget(self.search_entry)
         self.headerbar = header
 
     def _page_container(self) -> Gtk.Box:
@@ -157,18 +185,44 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _build_discover_page(self) -> None:
         page = self._page_container()
-        page.append(self._section_heading(
-            "Discover",
-            "Find applications for work, creativity, learning and everyday use.",
-        ))
+        hero = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=18)
+        hero.add_css_class("store-hero")
+        hero.set_margin_bottom(4)
+        hero_copy = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        hero_copy.set_valign(Gtk.Align.CENTER)
+        hero_copy.set_margin_top(24)
+        hero_copy.set_margin_bottom(24)
+        hero_copy.set_margin_start(26)
+        welcome = Gtk.Label(label="WELCOME TO", xalign=0)
+        welcome.add_css_class("hero-eyebrow")
+        hero_copy.append(welcome)
+        hero_title = Gtk.Label(label="Zenova Store", xalign=0)
+        hero_title.add_css_class("hero-title")
+        hero_copy.append(hero_title)
+        hero_subtitle = Gtk.Label(
+            label="Your home for discovering great applications on Zenova OS.",
+            xalign=0, wrap=True,
+        )
+        hero_subtitle.add_css_class("hero-subtitle")
+        hero_copy.append(hero_subtitle)
+        explore = Gtk.Button(label="Explore apps  →")
+        explore.add_css_class("hero-action")
+        explore.set_halign(Gtk.Align.START)
+        explore.connect("clicked", lambda *_: self.search_entry.grab_focus())
+        hero_copy.append(explore)
+        hero.append(hero_copy)
+        hero_art = Gtk.Image.new_from_icon_name("system-software-install-symbolic")
+        hero_art.set_pixel_size(112)
+        hero_art.set_valign(Gtk.Align.CENTER)
+        hero_art.set_halign(Gtk.Align.CENTER)
+        hero_art.add_css_class("hero-art")
+        hero.append(hero_art)
+        page.append(hero)
 
-        search_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-        self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text("Search applications by name or description")
-        self.search_entry.set_hexpand(True)
-        self.search_entry.connect("search-changed", self._search_changed)
-        search_row.append(self.search_entry)
-        page.append(search_row)
+        page.append(self._section_heading(
+            "Discover apps",
+            "Explore software available from your local and Zenova catalogues.",
+        ))
 
         self.catalogue_status = Gtk.Label(label="Loading the local software catalogue…", xalign=0)
         self.catalogue_status.add_css_class("dim-label")
@@ -233,7 +287,9 @@ class StoreWindow(Adw.ApplicationWindow):
         for label, other in self.nav_buttons.items():
             if label != page:
                 other.set_active(False)
+                other.remove_css_class("store-nav-active")
         self.stack.set_visible_child_name(page.lower())
+        button.add_css_class("store-nav-active")
 
     def _search_changed(self, entry: Gtk.SearchEntry) -> None:
         self._active_category = ""
@@ -263,6 +319,7 @@ class StoreWindow(Adw.ApplicationWindow):
     def _app_card(self, app: App) -> Gtk.Widget:
         card = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         card.add_css_class("card")
+        card.add_css_class("app-card")
         card.set_margin_top(8)
         card.set_margin_bottom(8)
         card.set_margin_start(8)
@@ -272,12 +329,14 @@ class StoreWindow(Adw.ApplicationWindow):
         top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         icon_name = app.icon if app.icon and "/" not in app.icon else "application-x-executable"
         icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(48)
+        icon.set_pixel_size(52)
         icon.set_valign(Gtk.Align.START)
+        icon.add_css_class("app-card-icon")
         top.append(icon)
 
         name = Gtk.Label(label=app.name, xalign=0, wrap=True)
         name.add_css_class("heading")
+        name.add_css_class("app-card-title")
         name.set_hexpand(True)
         name.set_valign(Gtk.Align.CENTER)
         top.append(name)
@@ -359,6 +418,7 @@ class StoreWindow(Adw.ApplicationWindow):
         for category, count in sorted(counts.items(), key=lambda item: item[0].casefold()):
             tile = Gtk.Button()
             tile.add_css_class("card")
+            tile.add_css_class("category-tile")
             tile.set_size_request(180, 92)
             content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
             icon = Gtk.Image.new_from_icon_name("folder-symbolic")
