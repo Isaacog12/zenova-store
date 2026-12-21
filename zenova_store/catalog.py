@@ -36,7 +36,7 @@ CATALOG_GLOBS = (
     "/usr/share/appdata/*.appdata.xml",
 )
 ONLINE_RELEASE_API = (
-    "https://api.github.com/repos/Tifebot/zenova-store/releases/"
+    "https://api.github.com/repos/Isaacog12/zenova-store/releases/"
     "tags/zenova-store-apps-test"
 )
 USER_AGENT = "Zenova-Store/0.2.0"
