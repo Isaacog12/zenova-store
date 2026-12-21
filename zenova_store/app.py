@@ -1,6 +1,7 @@
 """GTK4/Libadwaita interface for the Zenova application store."""
 from __future__ import annotations
 
+import json
 import os
 import sys
 import threading
@@ -49,17 +50,22 @@ class StoreWindow(Adw.ApplicationWindow):
         self.toolbar_view.add_top_bar(self.headerbar)
         self.set_content(self.toolbar_view)
 
-        shell = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=0)
-        self.toolbar_view.set_content(shell)
+        self.shell = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
+        self.shell.set_wide_handle(True)
+        self.shell.set_resize_start_child(False)
+        self.shell.set_shrink_start_child(False)
+        self.shell.set_resize_end_child(True)
+        self.shell.set_shrink_end_child(True)
+        self.toolbar_view.set_content(self.shell)
 
         self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.sidebar.set_size_request(176, -1)
+        self.sidebar.set_size_request(150, -1)
         self.sidebar.add_css_class("sidebar")
         self.sidebar.set_margin_top(12)
         self.sidebar.set_margin_bottom(12)
         self.sidebar.set_margin_start(8)
         self.sidebar.set_margin_end(8)
-        shell.append(self.sidebar)
+        self.shell.set_start_child(self.sidebar)
 
         brand_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
         brand_row.set_halign(Gtk.Align.CENTER)
@@ -117,7 +123,9 @@ class StoreWindow(Adw.ApplicationWindow):
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
         self.stack.set_hexpand(True)
         self.stack.set_vexpand(True)
-        shell.append(self.stack)
+        self.shell.set_end_child(self.stack)
+        self.shell.set_position(self._load_sidebar_width())
+        self.shell.connect("notify::position", self._sidebar_position_changed)
 
         self._build_discover_page()
         self._build_categories_page()
@@ -132,6 +140,34 @@ class StoreWindow(Adw.ApplicationWindow):
         # Activate navigation only after the stack and all pages exist; the
         # toggled callback switches the visible stack child immediately.
         self.nav_buttons["Discover"].set_active(True)
+
+    @staticmethod
+    def _sidebar_settings_path() -> str:
+        return os.path.join(GLib.get_user_config_dir(), "zenova-store", "settings.json")
+
+    def _load_sidebar_width(self) -> int:
+        """Restore the user's preferred sidebar width, defaulting to 210 px."""
+        try:
+            with open(self._sidebar_settings_path(), encoding="utf-8") as settings_file:
+                settings = json.load(settings_file)
+            width = int(settings.get("sidebar_width", 210))
+            return max(150, min(width, 420))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            return 210
+
+    def _sidebar_position_changed(self, paned: Gtk.Paned, _param) -> None:
+        """Persist the draggable sidebar divider position for the next launch."""
+        width = paned.get_position()
+        if width < 150:
+            return
+        path = self._sidebar_settings_path()
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as settings_file:
+                json.dump({"sidebar_width": width}, settings_file)
+        except OSError:
+            # Resizing should still work if the config directory is read-only.
+            pass
 
     def _load_styles(self) -> None:
         """Load the Store's bundled visual theme without making it mandatory."""
