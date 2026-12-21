@@ -1,3 +1,12 @@
+zenova-store (0.1.4) unstable; urgency=medium
+
+  * Discover the isolated Zenova online prerelease catalogue alongside local AppStream.
+  * Verify online package downloads against GitHub's published SHA-256 digest.
+  * Add reviewed, no-removal APT install and single-package removal flows.
+  * Add Zenova Hello as a harmless end-to-end Store test application.
+
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 13:30:00 +0100
+
 zenova-store (0.1.3) unstable; urgency=medium
 
   * Fix navigation activation before the page stack is initialized.
