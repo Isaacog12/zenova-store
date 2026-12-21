@@ -1,0 +1,10 @@
+Package: zenova-hello
+Version: 0.1.0
+Section: utils
+Priority: optional
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Depends: python3, python3-gi, gir1.2-gtk-4.0
+Description: Zenova Hello test application
+ A harmless GTK4 desktop application used to verify Zenova Store discovery,
+ installation, launch and removal.
