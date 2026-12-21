@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>name.zenova.Notes</id>
+  <name>Zenova Notes</name>
+  <summary>Private, offline-first notes for Zenova</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Capture ideas, keep checklists, write plans and find your notes quickly. Zenova Notes stores your work locally on your device, so it works offline and never asks you to create an account.</p>
+    <p>Features include instant search, automatic local saving, separate notes, and Markdown export for easy backup or sharing.</p>
+  </description>
+  <launchable type="desktop-id">name.zenova.Notes.desktop</launchable>
+  <categories><category>Office</category><category>Utility</category></categories>
+  <keywords><keyword>notes</keyword><keyword>memo</keyword><keyword>markdown</keyword><keyword>writing</keyword></keywords>
+  <provides><binary>zenova-notes</binary></provides>
+  <pkgname>zenova-notes</pkgname>
+  <releases><release version="1.0.0" date="2026-12-21"/></releases>
+</component>
