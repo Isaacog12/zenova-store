@@ -1,0 +1,41 @@
+#!/usr/bin/python3
+"""A harmless GTK demo app used to validate Zenova Store installation."""
+import gi
+
+gi.require_version("Gtk", "4.0")
+from gi.repository import Gtk
+
+
+class HelloWindow(Gtk.ApplicationWindow):
+    def __init__(self, application):
+        super().__init__(application=application, title="Zenova Hello")
+        self.set_default_size(420, 240)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+        box.set_margin_top(28)
+        box.set_margin_bottom(28)
+        box.set_margin_start(28)
+        box.set_margin_end(28)
+        title = Gtk.Label(label="Hello from Zenova!")
+        title.add_css_class("title-1")
+        box.append(title)
+        message = Gtk.Label(label="Zenova Store successfully installed and launched this test app.")
+        message.set_wrap(True)
+        box.append(message)
+        close = Gtk.Button(label="Close")
+        close.set_halign(Gtk.Align.END)
+        close.connect("clicked", lambda *_: self.close())
+        box.append(close)
+        self.set_child(box)
+
+
+class HelloApp(Gtk.Application):
+    def __init__(self):
+        super().__init__(application_id="name.zenova.Hello")
+
+    def do_activate(self):
+        window = self.props.active_window or HelloWindow(self)
+        window.present()
+
+
+if __name__ == "__main__":
+    raise SystemExit(HelloApp().run())
