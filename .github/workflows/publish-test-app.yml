@@ -25,7 +25,7 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/build_feed.py
-          (cd dist && sha256sum *.deb > SHA256SUMS)
+          (cd dist && sha256sum *.deb catalog.json icons/*.svg > SHA256SUMS)
 
       - name: Publish isolated prerelease 
         env:
@@ -36,7 +36,7 @@ jobs:
           TAG="zenova-store-apps-test"
           NOTES="Zenova Store application catalogue prerelease. This is a Store app feed, not an OS component update."
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            gh release upload "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+            gh release upload "$TAG" dist/*.deb dist/icons/*.svg dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
             gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
           else
             gh release create "$TAG" dist/*.deb dist/SHA256SUMS dist/catalog.json --repo "$GITHUB_REPOSITORY" --title "Zenova Store apps" --notes "$NOTES" --prerelease
