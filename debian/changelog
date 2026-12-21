@@ -1,3 +1,11 @@
+zenova-store (0.1.5) unstable; urgency=medium
+
+  * Redesign Discover with a macOS-inspired dark glass visual theme.
+  * Add branded Zenova Store application icon and package theme assets.
+  * Move application search into the header bar and improve app cards.
+
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 14:10:00 +0100
+
 zenova-store (0.1.4) unstable; urgency=medium
 
   * Discover the isolated Zenova online prerelease catalogue alongside local AppStream.
@@ -9,9 +17,8 @@ zenova-store (0.1.4) unstable; urgency=medium
 
 zenova-store (0.1.3) unstable; urgency=medium
 
-  * Fix navigation activation before the page stack is initialized.
-  * Host the Libadwaita header bar in Adw.ToolbarView, avoiding the
-    unsupported Gtk.Window.set_titlebar() call on AdwApplicationWindow.
+  * Fix navigation activation before the page stack was initialized.
+  * Host the Libadwaita header bar in Adw.ToolbarView.
 
  -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 12:45:00 +0100
 
