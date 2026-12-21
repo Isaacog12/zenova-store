@@ -435,11 +435,11 @@ class StoreWindow(Adw.ApplicationWindow):
         dialog.add_response("install", "Install")
         dialog.set_response_appearance("install", Adw.ResponseAppearance.SUGGESTED)
         dialog.set_default_response("cancel")
-        dialog.connect("response", self._install_response, app, path)
+        dialog.connect("response", self._install_response, app, path, plan)
         dialog.present()
         return GLib.SOURCE_REMOVE
 
-    def _install_response(self, dialog, response: str, app: App, path: str) -> None:
+    def _install_response(self, dialog, response: str, app: App, path: str, plan: str) -> None:
         dialog.close()
         if response != "install":
             try:
@@ -449,11 +449,11 @@ class StoreWindow(Adw.ApplicationWindow):
             self._transaction_finished(False, "Installation cancelled.")
             return
         self.catalogue_status.set_text(f"Installing {app.name}…")
-        threading.Thread(target=self._install_worker, args=(app, path), daemon=True).start()
+        threading.Thread(target=self._install_worker, args=(app, path, plan), daemon=True).start()
 
-    def _install_worker(self, app: App, path: str) -> None:
+    def _install_worker(self, app: App, path: str, plan: str) -> None:
         try:
-            output = execute_install(path)
+            output = execute_install(path, plan)
             GLib.idle_add(self._transaction_finished, True, f"{app.name} installed successfully.\n{output}")
         except Exception as exc:
             GLib.idle_add(self._transaction_finished, False, str(exc))
@@ -479,21 +479,21 @@ class StoreWindow(Adw.ApplicationWindow):
         dialog.add_response("remove", "Remove")
         dialog.set_response_appearance("remove", Adw.ResponseAppearance.DESTRUCTIVE)
         dialog.set_default_response("cancel")
-        dialog.connect("response", self._remove_response, app)
+        dialog.connect("response", self._remove_response, app, plan)
         dialog.present()
         return GLib.SOURCE_REMOVE
 
-    def _remove_response(self, dialog, response: str, app: App) -> None:
+    def _remove_response(self, dialog, response: str, app: App, plan: str) -> None:
         dialog.close()
         if response != "remove":
             self._transaction_finished(False, "Removal cancelled.")
             return
         self.catalogue_status.set_text(f"Removing {app.name}…")
-        threading.Thread(target=self._remove_worker, args=(app,), daemon=True).start()
+        threading.Thread(target=self._remove_worker, args=(app, plan), daemon=True).start()
 
-    def _remove_worker(self, app: App) -> None:
+    def _remove_worker(self, app: App, plan: str) -> None:
         try:
-            output = execute_remove(app.package)
+            output = execute_remove(app.package, plan)
             GLib.idle_add(self._transaction_finished, True, f"{app.name} removed successfully.\n{output}")
         except Exception as exc:
             GLib.idle_add(self._transaction_finished, False, str(exc))
