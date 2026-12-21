@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tools.build_feed import validate_app
+from tools.build_feed import read_desktop, validate_app
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,7 +26,7 @@ class AppPackagingContractTests(unittest.TestCase):
 
     def test_store_launcher_filename_matches_gtk_application_id(self) -> None:
         desktop = ROOT / "debian/name.zenova.Store.desktop"
-        entry = __import__("tools.build_feed", fromlist=["read_desktop"]).read_desktop(desktop)
+        entry = read_desktop(desktop)
         self.assertEqual(desktop.stem, "name.zenova.Store")
         self.assertEqual(entry["Name"], "Zenova Store")
         self.assertEqual(entry["Icon"], desktop.stem)
