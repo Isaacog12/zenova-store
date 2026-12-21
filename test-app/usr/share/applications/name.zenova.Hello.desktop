@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Hello
+Comment=A small test app for Zenova Store
+Exec=zenova-hello
+Icon=applications-utilities
+Terminal=false
+Categories=Utility;
+StartupNotify=true
