@@ -1,3 +1,11 @@
+zenova-store (0.1.8) unstable; urgency=medium
+
+  * Match the Store launcher desktop ID to its GTK application ID.
+  * Add verified app icon assets, caching, and compact Discover rows.
+  * Standardize app desktop identities and refresh the icon cache.
+
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 20:00:00 +0000
+
 zenova-store (0.1.7) unstable; urgency=medium
 
   * Add Data Saver, Battery & Power, Recovery and Gallery to the app feed.
