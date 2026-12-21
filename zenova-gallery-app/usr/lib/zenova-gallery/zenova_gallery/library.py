@@ -7,7 +7,7 @@ import urllib.request
 from pathlib import Path
 
 BASE = os.environ.get("ZENOVA_WALLPAPERS_URL",
-    "https://raw.githubusercontent.com/Isaacog12/zenova-store/main/gallery-content")
+    "https://raw.githubusercontent.com/Tifebot/zenova-store/main/gallery-content")
 CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "zenova-wallpapers"
 SAVED = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share")) / "zenova-wallpapers"
 LIMIT = 15 * 1024 * 1024
