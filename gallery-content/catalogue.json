@@ -1,0 +1,50 @@
+[
+ {
+  "id": "graphite",
+  "name": "Graphite",
+  "category": "Dark",
+  "credit": "Made for Zenova",
+  "size": 27905,
+  "sha256": "cf105e06ec7942d5ef175bdd68cf8517ffab893d5acdd35adc3ba85ffe30219e"
+ },
+ {
+  "id": "slate",
+  "name": "Slate",
+  "category": "Dark",
+  "credit": "Made for Zenova",
+  "size": 30150,
+  "sha256": "e5ded035f1f446fa0500e2bbca1bfd1a60da8f10965a72fb9dcd9e34d784675a"
+ },
+ {
+  "id": "forest",
+  "name": "Forest",
+  "category": "Dark",
+  "credit": "Made for Zenova",
+  "size": 30450,
+  "sha256": "ace457fa6e555f8d4b8046f6813a63748a1b1043272f2d34e848f2f5a808b44c"
+ },
+ {
+  "id": "paper",
+  "name": "Paper",
+  "category": "Light",
+  "credit": "Made for Zenova",
+  "size": 31094,
+  "sha256": "81658a992a472f5b18e7d7f8a9bfbcd91ed6635b5b87e46ca121b6a059a37339"
+ },
+ {
+  "id": "sky",
+  "name": "Sky",
+  "category": "Light",
+  "credit": "Made for Zenova",
+  "size": 34008,
+  "sha256": "4b9d07854e22c75808e45a150b519c899b3f8b337d39eca2eb0583e80c22d961"
+ },
+ {
+  "id": "clay",
+  "name": "Clay",
+  "category": "Light",
+  "credit": "Made for Zenova",
+  "size": 35295,
+  "sha256": "efaff29eae038929836661eba8dfadae37f02ccc4503cd621a29aee2f73241fa"
+ }
+]
