@@ -30,7 +30,7 @@ jobs:
           chmod 0755 test-app/usr/bin/zenova-hello
           chmod 0755 zenova-notes-app/usr/bin/zenova-notes
           chmod 0755 zenova-care-app/usr/bin/zenova-care
-          chmod 0755 zenova-gallery-app/usr/bin/zenova-gallery
+          chmod 0755 zenova-gallery-app/usr/bin/zenova-gallery zenova-gallery-app/usr/bin/zenova-wallpapers
           dpkg-deb --build --root-owner-group test-app dist/zenova-hello_0.1.0_all.deb
           dpkg-deb --build --root-owner-group zenova-notes-app dist/zenova-notes_1.0.0_all.deb
           dpkg-deb --build --root-owner-group zenova-care-app dist/zenova-care_1.0.0_all.deb
@@ -54,6 +54,7 @@ jobs:
           ast.parse(Path("zenova-notes-app/usr/bin/zenova-notes").read_text(), filename="zenova-notes")
           ast.parse(Path("zenova-care-app/usr/lib/python3/dist-packages/zenova_care.py").read_text(), filename="zenova-care")
           ast.parse(Path("zenova-care-app/usr/bin/zenova-care").read_text(), filename="zenova-care-launcher")
+          ast.parse(Path("zenova-gallery-app/usr/bin/zenova-wallpapers").read_text(), filename="zenova-wallpapers-launcher")
           PY
           mkdir -p dist/catalogue
           cat > dist/catalog.json <<'JSON'
