@@ -30,11 +30,15 @@ jobs:
             python3-all \
             python3-setuptools
 
-      - name: Compile Python modules
-        run: python3 -m compileall -q zenova_store tests
+      - name: Compile Store, app and feed Python modules
+        run: |
+          python3 -m compileall -q zenova_store tests tools test-app zenova-*-app
 
-      - name: Run catalogue unit tests
+      - name: Run catalogue, feed and icon regression tests
         run: python3 -m unittest discover -s tests -v
+
+      - name: Validate app metadata and build app feed packages
+        run: python3 tools/build_feed.py
 
       - name: Build Debian package
         run: |
