@@ -288,7 +288,7 @@ class MusicWindow(Adw.ApplicationWindow):
                 self._refresh_playlists()
             except Exception as exc:
                 self.status.set_text(f"Could not create playlist: {exc}")
-        dialog.destroy()
+        dialog.close()
 
     def _add_track_to_playlist(self, _button, track):
         playlists = self.library.playlists()
@@ -383,7 +383,7 @@ class MusicWindow(Adw.ApplicationWindow):
             if self.visible_tracks:
                 self._play_index(0)
             return
-        state = self.player.get_state(0).state
+        _result, state, _pending = self.player.get_state(0)
         if state == Gst.State.PLAYING:
             self.player.set_state(Gst.State.PAUSED)
             self.play_button.set_icon_name("media-playback-start-symbolic")
