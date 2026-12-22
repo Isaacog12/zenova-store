@@ -26,6 +26,25 @@ jobs:
       - name: Check out source
         uses: actions/checkout@v4
 
+      - name: Install desktop screenshot dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            python3-gi \
+            gir1.2-gtk-4.0 \
+            gir1.2-adw-1 \
+            gir1.2-gstreamer-1.0 \
+            gstreamer1.0-plugins-base \
+            gstreamer1.0-plugins-good \
+            openbox \
+            xvfb \
+            dbus-x11 \
+            wmctrl \
+            imagemagick
+
+      - name: Capture real Zenova Music application screenshot
+        run: python3 tools/capture_music_screenshot.py
+
       - name: Build application packages and feed
         run: |
           set -euo pipefail
