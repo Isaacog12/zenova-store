@@ -1,158 +1,31 @@
-/* Zenova Store — compact, low-distraction desktop layout */
-window {
-  background: #10131b;
-  color: #f4f5f7;
-}
+/* Zenova Store — Mac App Store layout; follows the system light/dark setting */
+.sidebar { background: mix(@window_bg_color, @window_fg_color, 0.05); border-right: 1px solid alpha(@window_fg_color, 0.1); padding: 0 10px 10px; }
+.content { background: @view_bg_color; }
+.content-bar { min-height: 46px; padding: 0 12px; }
+.status-row { padding: 0 32px; }
 
-.store-header {
-  background: #171b25;
-  border-bottom: 1px solid #303746;
-  min-height: 56px;
-}
+.traffic-lights { min-height: 46px; }
+.traffic-lights button { min-width: 12px; min-height: 12px; padding: 0; margin: 0 4px; }
+.traffic-lights button image { min-width: 12px; min-height: 12px; padding: 0; border-radius: 6px; color: transparent; -gtk-icon-size: 8px; }
+.traffic-lights button.close image { background: #ff5f57; }
+.traffic-lights button.minimize image { background: #febc2e; }
+.traffic-lights button.maximize image { background: #28c840; }
+.traffic-lights:hover button image { color: rgba(0,0,0,0.6); }
 
-.store-search {
-  min-width: 280px;
-  border-radius: 10px;
-  background: #222835;
-  color: #f4f5f7;
-  border: 1px solid #3a4352;
-}
+.store-search { border-radius: 7px; min-height: 30px; margin-bottom: 10px; }
+.store-nav-button { min-height: 30px; padding: 0 8px; border-radius: 6px; font-weight: normal; }
+.store-nav-button image { color: #007aff; }
+.store-nav-button:checked { background: alpha(@window_fg_color, 0.1); }
+.badge { background: alpha(@window_fg_color, 0.15); border-radius: 9px; padding: 0 7px; font-size: 11px; }
 
-.sidebar {
-  background: #171b25;
-  border-right: 1px solid #303746;
-  padding: 8px;
-}
-
-.store-brand-icon {
-  -gtk-icon-size: 64px;
-}
-
-.store-nav-button {
-  min-height: 36px;
-  border-radius: 8px;
-  color: #d6dbe4;
-  margin: 1px 2px;
-  padding: 3px 8px;
-  text-align: left;
-}
-
-.store-nav-button:hover,
-.store-nav-button.store-nav-active,
-.store-nav-button:checked {
-  color: #ffffff;
-  background: #303b50;
-}
-
-.app-row {
-  min-height: 80px;
-  padding: 6px;
-  background: #1a202b;
-  border: 1px solid #343d4b;
-  border-radius: 11px;
-}
-
-.app-row:hover {
-  background: #202938;
-  border-color: #58677d;
-}
-
-.app-row-icon {
-  border-radius: 14px;
-}
-
-.app-row-name {
-  color: #f5f6f8;
-  font-weight: 650;
-}
-
-.app-row-summary {
-  color: #bdc5d1;
-  font-size: 11px;
-}
-
-.app-row-category {
-  color: #929eaf;
-  font-size: 10px;
-}
-
-.app-row-button {
-  min-width: 52px;
-  min-height: 28px;
-  padding: 2px 9px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 650;
-}
-
-.category-tile {
-  background: #202735;
-  color: #f5f6f8;
-  border: 1px solid #343d4b;
-  border-radius: 10px;
-  padding: 12px;
-}
-
-.category-tile:hover {
-  background: #293447;
-}
-
-button.suggested-action {
-  background: #315fa8;
-  color: #ffffff;
-  border-radius: 9px;
-  font-weight: 650;
-}
-
-button.destructive-action {
-  border-radius: 9px;
-}
-
-.title-1, .title-2, .title-3, .heading {
-  color: #f5f6f8;
-}
-
-.dim-label {
-  color: #aab4c3;
-}
-
-scrolledwindow {
-  background: transparent;
-}
-
-
-/* Compact application rows */
-.app-row {
-  min-height: 80px;
-  padding: 6px;
-  background: #1a202b;
-  border: 1px solid #343d4b;
-  border-radius: 11px;
-}
-.app-row:hover {
-  background: #202938;
-  border-color: #58677d;
-}
-.app-row-icon {
-  border-radius: 14px;
-}
-.app-row-name {
-  color: #f5f6f8;
-  font-weight: 650;
-}
-.app-row-summary {
-  color: #bdc5d1;
-  font-size: 11px;
-}
-.app-row-category {
-  color: #929eaf;
-  font-size: 10px;
-}
-.app-row-button {
-  min-width: 52px;
-  min-height: 28px;
-  padding: 2px 8px;
-  border-radius: 8px;
-  font-size: 11px;
-  font-weight: 650;
-}
+.title-1 { font-size: 28px; font-weight: 700; }
+flowboxchild { padding: 0; }
+.app-row { padding: 10px 0; border-bottom: 1px solid alpha(@window_fg_color, 0.1); }
+.app-row-name { font-weight: 600; }
+.app-row-summary { font-size: 12px; }
+button.app-row-button { min-width: 48px; min-height: 24px; padding: 0 10px; border-radius: 12px; background: alpha(@window_fg_color, 0.08); color: #007aff; font-weight: 700; font-size: 12px; }
+.category-tile { background: none; border-radius: 0; border-bottom: 1px solid alpha(@window_fg_color, 0.1); padding: 12px 4px; }
+.category-tile image { color: #007aff; }
+.product { padding: 8px 32px 32px; }
+.facts { padding: 14px 0; border-top: 1px solid alpha(@window_fg_color, 0.1); border-bottom: 1px solid alpha(@window_fg_color, 0.1); }
+.screenshot { border-radius: 10px; }

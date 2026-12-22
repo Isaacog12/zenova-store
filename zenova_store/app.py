@@ -14,14 +14,14 @@ from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
 from .catalog import App, cache_app_icon, cache_app_screenshots, load_catalogue
 from .transactions import (
-    execute_install, execute_remove, package_installed,
+    execute_install, execute_remove, package_installed, update_available,
     prepare_install, prepare_remove,
 )
 
 
 NAV_ITEMS = (
-    ("Discover", "view-grid-symbolic"),
-    ("Categories", "applications-science-symbolic"),
+    ("Discover", "starred-symbolic"),
+    ("Categories", "view-grid-symbolic"),
     ("Installed", "emblem-ok-symbolic"),
     ("Updates", "software-update-available-symbolic"),
 )
@@ -34,9 +34,7 @@ class StoreWindow(Adw.ApplicationWindow):
         super().__init__(application=application, title="Zenova Store")
         self.set_default_size(1280, 820)
         self.set_size_request(820, 600)
-        Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK)
         self._load_styles()
-        self.set_decorated(True)
         self._apps: list[App] = []
         self._installed_packages: set[str] = set()
         self._catalogue_error = ""
@@ -44,104 +42,90 @@ class StoreWindow(Adw.ApplicationWindow):
         self._icon_load_started: set[int] = set()
         self._active_category = ""
         self._transaction_busy = False
-
-        self._build_titlebar()
-
-        # AdwApplicationWindow manages its own decorations. Put the header bar
-        # in an Adw.ToolbarView instead of calling Gtk.Window.set_titlebar().
-        self.toolbar_view = Adw.ToolbarView()
-        self.toolbar_view.add_top_bar(self.headerbar)
-        self.set_content(self.toolbar_view)
+        self._notice = ""
+        self._updates: set[str] = set()
+        self._previous_page = "discover"
 
         self.shell = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
-        self.shell.set_wide_handle(True)
         self.shell.set_resize_start_child(False)
         self.shell.set_shrink_start_child(False)
-        self.shell.set_resize_end_child(True)
-        self.shell.set_shrink_end_child(True)
-        self.toolbar_view.set_content(self.shell)
+        self.set_content(self.shell)
 
-        self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        self.sidebar.set_size_request(150, -1)
+        self.sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+        self.sidebar.set_size_request(200, -1)
         self.sidebar.add_css_class("sidebar")
-        self.sidebar.set_margin_top(12)
-        self.sidebar.set_margin_bottom(12)
-        self.sidebar.set_margin_start(8)
-        self.sidebar.set_margin_end(8)
-        self.shell.set_start_child(self.sidebar)
-
-        brand_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-        brand_row.set_halign(Gtk.Align.CENTER)
-        brand_row.set_margin_top(4)
-        brand_row.set_margin_bottom(14)
-        brand_icon = Gtk.Image.new_from_file(
-            "/usr/share/icons/hicolor/scalable/apps/name.zenova.Store.svg"
-        )
-        brand_icon.set_pixel_size(48)
-        brand_icon.add_css_class("store-brand-icon")
-        brand_row.append(brand_icon)
-        brand = Gtk.Label(label="Zenova Store", xalign=0.5)
-        brand.add_css_class("title-2")
-        brand_row.append(brand)
-        tagline = Gtk.Label(label="Discover  •  Install  •  Enjoy", xalign=0.5)
-        tagline.add_css_class("dim-label")
-        tagline.add_css_class("caption")
-        brand_row.append(tagline)
-        self.sidebar.append(brand_row)
+        controls = Gtk.WindowControls(side=Gtk.PackType.START)
+        controls.set_decoration_layout("close,minimize,maximize:")
+        controls.add_css_class("traffic-lights")
+        controls.set_halign(Gtk.Align.START)
+        handle = Gtk.WindowHandle()
+        handle.set_child(controls)
+        self.sidebar.append(handle)
+        self.search_entry = Gtk.SearchEntry(placeholder_text="Search")
+        self.search_entry.add_css_class("store-search")
+        self.search_entry.connect("search-changed", self._search_changed)
+        self.sidebar.append(self.search_entry)
 
         self.nav_buttons: dict[str, Gtk.ToggleButton] = {}
-        for index, (label, icon_name) in enumerate(NAV_ITEMS):
+        for label, icon_name in NAV_ITEMS:
             button = Gtk.ToggleButton()
-            button.set_has_frame(False)
-            button.set_halign(Gtk.Align.FILL)
             button.add_css_class("flat")
             button.add_css_class("store-nav-button")
-            content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
-            content.set_margin_top(5)
-            content.set_margin_bottom(5)
-            content.set_margin_start(8)
-            content.set_margin_end(8)
-            icon = Gtk.Image.new_from_icon_name(icon_name)
-            icon.set_pixel_size(18)
-            text = Gtk.Label(label=label, xalign=0)
-            text.set_hexpand(True)
-            content.append(icon)
-            content.append(text)
+            content = Gtk.Box(spacing=8)
+            content.append(Gtk.Image.new_from_icon_name(icon_name))
+            content.append(Gtk.Label(label=label, xalign=0, hexpand=True))
+            if label == "Updates":
+                self.update_badge = Gtk.Label(visible=False)
+                self.update_badge.add_css_class("badge")
+                content.append(self.update_badge)
             button.set_child(content)
+            if self.nav_buttons:
+                button.set_group(self.nav_buttons["Discover"])
             button.connect("toggled", self._navigation_toggled, label)
             self.sidebar.append(button)
             self.nav_buttons[label] = button
-        spacer = Gtk.Box()
-        spacer.set_vexpand(True)
-        self.sidebar.append(spacer)
-        footer = Gtk.Label(label="Built for a better experience", xalign=0.5)
-        footer.add_css_class("dim-label")
-        footer.add_css_class("caption")
-        footer.set_margin_start(8)
-        footer.set_margin_end(8)
-        footer.set_margin_bottom(12)
-        self.sidebar.append(footer)
+        self.shell.set_start_child(self.sidebar)
 
-        self.stack = Gtk.Stack()
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        main.add_css_class("content")
+        bar = Gtk.Box()
+        bar.add_css_class("content-bar")
+        self.back_button = Gtk.Button(icon_name="go-previous-symbolic", visible=False)
+        self.back_button.add_css_class("flat")
+        self.back_button.connect("clicked", self._go_back)
+        bar.append(self.back_button)
+        drag = Gtk.WindowHandle()
+        drag.set_child(bar)
+        main.append(drag)
+
+        status_row = Gtk.Box(spacing=8)
+        status_row.add_css_class("status-row")
+        self.catalogue_spinner = Gtk.Spinner()
+        status_row.append(self.catalogue_spinner)
+        self.catalogue_status = Gtk.Label(xalign=0, hexpand=True, wrap=True)
+        self.catalogue_status.add_css_class("dim-label")
+        status_row.append(self.catalogue_status)
+        self.retry_button = Gtk.Button(label="Retry", visible=False)
+        self.retry_button.add_css_class("flat")
+        self.retry_button.connect("clicked", lambda *_: self._refresh_catalogue())
+        status_row.append(self.retry_button)
+        main.append(status_row)
+
+        self.stack = Gtk.Stack(hexpand=True, vexpand=True)
         self.stack.set_transition_type(Gtk.StackTransitionType.CROSSFADE)
-        self.stack.set_hexpand(True)
-        self.stack.set_vexpand(True)
-        self.shell.set_end_child(self.stack)
+        main.append(self.stack)
+        self.shell.set_end_child(main)
         self.shell.set_position(self._load_sidebar_width())
         self.shell.connect("notify::position", self._sidebar_position_changed)
 
         self._build_discover_page()
         self._build_categories_page()
         self._build_installed_page()
-        self._build_placeholder_page(
-            "Updates",
-            "Available application updates will appear here.",
-            "software-update-available-symbolic",
-        )
+        self._build_updates_page()
+        self.detail_scroller = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER)
+        self.stack.add_named(self.detail_scroller, "detail")
 
         self._refresh_catalogue()
-        # Activate navigation only after the stack and all pages exist; the
-        # toggled callback switches the visible stack child immediately.
         self.nav_buttons["Discover"].set_active(True)
 
     @staticmethod
@@ -185,21 +169,6 @@ class StoreWindow(Adw.ApplicationWindow):
                 )
             self._css_provider = provider
 
-    def _build_titlebar(self) -> None:
-        """Build a compact search-led header with native window controls."""
-        header = Adw.HeaderBar()
-        header.add_css_class("store-header")
-        header.set_show_start_title_buttons(True)
-        header.set_show_end_title_buttons(True)
-        self.search_entry = Gtk.SearchEntry()
-        self.search_entry.set_placeholder_text("Search apps…")
-        self.search_entry.set_size_request(420, -1)
-        self.search_entry.set_hexpand(True)
-        self.search_entry.add_css_class("store-search")
-        self.search_entry.connect("search-changed", self._search_changed)
-        header.set_title_widget(self.search_entry)
-        self.headerbar = header
-
     def _page_container(self) -> Gtk.Box:
         page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=18)
         page.set_margin_top(18)
@@ -221,36 +190,18 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _build_discover_page(self) -> None:
         page = self._page_container()
-        welcome = Gtk.Label(label="Welcome to Zenova Store", xalign=0)
-        welcome.add_css_class("title-1")
-        page.append(welcome)
-
-        heading = Gtk.Label(label="Discover apps", xalign=0)
-        heading.add_css_class("title-2")
-        page.append(heading)
-
-        status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-        self.catalogue_spinner = Gtk.Spinner()
-        self.catalogue_spinner.set_spinning(True)
-        status_row.append(self.catalogue_spinner)
-        self.catalogue_status = Gtk.Label(label="Loading available apps…", xalign=0)
-        self.catalogue_status.set_hexpand(True)
-        self.catalogue_status.add_css_class("dim-label")
-        status_row.append(self.catalogue_status)
-        self.retry_button = Gtk.Button(label="Retry")
-        self.retry_button.add_css_class("flat")
-        self.retry_button.set_visible(False)
-        self.retry_button.connect("clicked", lambda *_: self._refresh_catalogue())
-        status_row.append(self.retry_button)
-        page.append(status_row)
+        self.discover_title = Gtk.Label(label="Discover", xalign=0)
+        self.discover_title.add_css_class("title-1")
+        page.append(self.discover_title)
 
         self.results = Gtk.FlowBox()
+        self.results.set_valign(Gtk.Align.START)
         self.results.set_selection_mode(Gtk.SelectionMode.NONE)
         self.results.set_homogeneous(True)
-        self.results.set_min_children_per_line(2)
+        self.results.set_min_children_per_line(1)
         self.results.set_max_children_per_line(3)
-        self.results.set_row_spacing(10)
-        self.results.set_column_spacing(10)
+        self.results.set_row_spacing(0)
+        self.results.set_column_spacing(24)
         self.results.set_activate_on_single_click(False)
 
         self.results_scroller = Gtk.ScrolledWindow()
@@ -258,6 +209,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.results_scroller.set_vexpand(True)
         self.results_clamp = Adw.Clamp()
         self.results_clamp.set_maximum_size(1140)
+        self.results_clamp.set_tightening_threshold(1140)
         self.results_clamp.set_child(self.results)
         self.results_scroller.set_child(self.results_clamp)
         self.results_scroller.get_vadjustment().connect(
@@ -292,12 +244,13 @@ class StoreWindow(Adw.ApplicationWindow):
         self.category_results_heading.add_css_class("title-2")
         page.append(self.category_results_heading)
         self.category_results = Gtk.FlowBox()
+        self.category_results.set_valign(Gtk.Align.START)
         self.category_results.set_selection_mode(Gtk.SelectionMode.NONE)
         self.category_results.set_homogeneous(True)
-        self.category_results.set_min_children_per_line(2)
+        self.category_results.set_min_children_per_line(1)
         self.category_results.set_max_children_per_line(3)
-        self.category_results.set_row_spacing(10)
-        self.category_results.set_column_spacing(10)
+        self.category_results.set_row_spacing(0)
+        self.category_results.set_column_spacing(24)
         self.category_results_scroller = Gtk.ScrolledWindow()
         self.category_results_scroller.set_policy(
             Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
@@ -305,6 +258,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self.category_results_scroller.set_vexpand(True)
         category_clamp = Adw.Clamp()
         category_clamp.set_maximum_size(1140)
+        category_clamp.set_tightening_threshold(1140)
         category_clamp.set_child(self.category_results)
         self.category_results_scroller.set_child(category_clamp)
         self.category_results_scroller.get_vadjustment().connect(
@@ -326,17 +280,19 @@ class StoreWindow(Adw.ApplicationWindow):
         self.installed_status.add_css_class("dim-label")
         page.append(self.installed_status)
         self.installed_results = Gtk.FlowBox()
+        self.installed_results.set_valign(Gtk.Align.START)
         self.installed_results.set_selection_mode(Gtk.SelectionMode.NONE)
         self.installed_results.set_homogeneous(True)
-        self.installed_results.set_min_children_per_line(2)
+        self.installed_results.set_min_children_per_line(1)
         self.installed_results.set_max_children_per_line(3)
-        self.installed_results.set_row_spacing(10)
-        self.installed_results.set_column_spacing(10)
+        self.installed_results.set_row_spacing(0)
+        self.installed_results.set_column_spacing(24)
         self.installed_scroller = Gtk.ScrolledWindow()
         self.installed_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         self.installed_scroller.set_vexpand(True)
         self.installed_clamp = Adw.Clamp()
         self.installed_clamp.set_maximum_size(1140)
+        self.installed_clamp.set_tightening_threshold(1140)
         self.installed_clamp.set_child(self.installed_results)
         self.installed_scroller.set_child(self.installed_clamp)
         self.installed_scroller.get_vadjustment().connect(
@@ -345,43 +301,57 @@ class StoreWindow(Adw.ApplicationWindow):
         page.append(self.installed_scroller)
         self.stack.add_named(page, "installed")
 
-    def _build_placeholder_page(self, name: str, message: str, icon_name: str) -> None:
+    def _build_updates_page(self) -> None:
         page = self._page_container()
-        page.append(self._section_heading(name))
-        center = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-        center.set_valign(Gtk.Align.CENTER)
-        center.set_vexpand(True)
-        center.set_halign(Gtk.Align.CENTER)
-        icon = Gtk.Image.new_from_icon_name(icon_name)
-        icon.set_pixel_size(48)
-        icon.add_css_class("dim-label")
-        center.append(icon)
-        label = Gtk.Label(label=message, wrap=True, justify=Gtk.Justification.CENTER)
-        label.add_css_class("dim-label")
-        center.append(label)
-        page.append(center)
-        self.stack.add_named(page, name.lower())
+        page.append(self._section_heading("Updates"))
+        self.update_results = Gtk.FlowBox()
+        self.update_results.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.update_results.set_max_children_per_line(1)
+        self.update_results.set_valign(Gtk.Align.START)
+        scroller = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        clamp = Adw.Clamp(maximum_size=1140)
+        clamp.set_child(self.update_results)
+        scroller.set_child(clamp)
+        page.append(scroller)
+        self.stack.add_named(page, "updates")
 
     def _navigation_toggled(self, button: Gtk.ToggleButton, page: str) -> None:
         if not button.get_active():
             return
-        for label, other in self.nav_buttons.items():
-            if label != page:
-                other.set_active(False)
-                other.remove_css_class("store-nav-active")
+        self.back_button.set_visible(False)
         self.stack.set_visible_child_name(page.lower())
-        button.add_css_class("store-nav-active")
         if page == "Discover":
-            # Discover always means the full, unfiltered catalogue.
             self._active_category = ""
             self._populate_apps(self.search_entry.get_text())
+        GLib.timeout_add(250, self._load_all_icons)
+
+    def _load_all_icons(self) -> bool:
+        for flow in (self.results, self.category_results,
+                     self.installed_results, self.update_results):
+            self._load_visible_icons(flow)
+        return GLib.SOURCE_REMOVE
+
+    def _go_back(self, *_args) -> None:
+        self.back_button.set_visible(False)
+        self.stack.set_visible_child_name(self._previous_page)
+        GLib.timeout_add(250, self._load_all_icons)
 
     def _search_changed(self, entry: Gtk.SearchEntry) -> None:
         self._active_category = ""
-        self._populate_apps(entry.get_text())
+        query = entry.get_text().strip()
+        self.discover_title.set_text(f"Results for “{query}”" if query else "Discover")
+        if query:
+            self.nav_buttons["Discover"].set_active(True)
+            self._go_back_to("discover")
+        self._populate_apps(query)
+
+    def _go_back_to(self, name: str) -> None:
+        self._previous_page = name
+        self._go_back()
 
     def _refresh_catalogue(self) -> None:
-        self.catalogue_status.set_text("Loading available apps…")
+        self.catalogue_status.set_text("Loading…")
+        self.catalogue_status.get_parent().set_visible(True)
         self.catalogue_spinner.start()
         self.retry_button.set_visible(False)
         threading.Thread(target=self._load_catalogue_worker, daemon=True).start()
@@ -397,6 +367,11 @@ class StoreWindow(Adw.ApplicationWindow):
                 app.package for app in apps
                 if app.package and self._is_zenova_app(app) and package_installed(app.package)
             }
+            self._updates = {
+                app.package for app in apps
+                if app.package in installed and app.download_url
+                and update_available(app.package, app.version)
+            }
         except Exception as exc:
             apps, installed, error = [], set(), str(exc)
         GLib.idle_add(self._catalogue_loaded, apps, installed, error)
@@ -406,16 +381,14 @@ class StoreWindow(Adw.ApplicationWindow):
         self._installed_packages = installed
         self._catalogue_error = error
         self.catalogue_spinner.stop()
-        available = sum(
-            1 for app in apps if app.download_url and app.package not in installed
-        )
-        self.retry_button.set_visible(bool(error) or available == 0)
-        if error:
-            self.catalogue_status.set_text(
-                "Offline or app feed unavailable — showing locally available information. Retry to refresh."
-            )
-        else:
-            self.catalogue_status.set_text(f"{available} apps available to get")
+        self.retry_button.set_visible(bool(error))
+        message = "Can’t connect to the Store." if error else self._notice
+        self._notice = ""
+        self.catalogue_status.set_text(message)
+        self.catalogue_status.get_parent().set_visible(bool(message))
+        self.update_badge.set_text(str(len(self._updates)))
+        self.update_badge.set_visible(bool(self._updates))
+        self._populate_updates()
         self._populate_apps(self.search_entry.get_text())
         self._populate_categories()
         self._populate_category_apps(self._active_category)
@@ -424,6 +397,16 @@ class StoreWindow(Adw.ApplicationWindow):
         GLib.idle_add(self._load_visible_icons, self.category_results)
         GLib.idle_add(self._load_visible_icons, self.installed_results)
         return GLib.SOURCE_REMOVE
+
+    def _populate_updates(self) -> None:
+        self._clear_flow(self.update_results)
+        for app in self._apps:
+            if app.package in self._updates:
+                self._append_app_card(self.update_results, app, installed=True, update=True)
+        if not self._updates:
+            empty = Gtk.Label(label="All your apps are up to date.", margin_top=36)
+            empty.add_css_class("dim-label")
+            self.update_results.append(empty)
 
     def _populate_installed(self) -> None:
         self._clear_flow(self.installed_results)
@@ -454,15 +437,16 @@ class StoreWindow(Adw.ApplicationWindow):
         while child := flow.get_first_child():
             flow.remove(child)
 
-    def _append_app_card(self, flow: Gtk.FlowBox, app: App, installed: bool = False) -> None:
-        card = self._app_card(app, installed)
+    def _append_app_card(self, flow: Gtk.FlowBox, app: App, installed: bool = False,
+                         update: bool = False) -> None:
+        card = self._app_card(app, installed, update)
         icon = card.get_first_child()
         flow.append(card)
         child = flow.get_last_child()
         if child is not None and isinstance(icon, Gtk.Image):
             self._icon_records.append((flow, child, icon, app))
 
-    def _app_card(self, app: App, installed: bool = False) -> Gtk.Widget:
+    def _app_card(self, app: App, installed: bool = False, update: bool = False) -> Gtk.Widget:
         row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         row.add_css_class("app-row")
         row.set_size_request(280, 80)
@@ -494,31 +478,26 @@ class StoreWindow(Adw.ApplicationWindow):
         summary.add_css_class("dim-label")
         summary.set_ellipsize(Pango.EllipsizeMode.END)
         summary.set_single_line_mode(True)
-        category = Gtk.Label(
-            label=app.categories[0] if app.categories else "Applications",
-            xalign=0,
-        )
-        category.add_css_class("app-row-category")
-        category.add_css_class("dim-label")
-        category.set_ellipsize(Pango.EllipsizeMode.END)
-        category.set_single_line_mode(True)
         labels.append(name)
         labels.append(summary)
-        labels.append(category)
         row.append(labels)
 
-        action = Gtk.Button(label="Open" if installed else "Get")
-        action.add_css_class("app-row-button")
-        action.set_valign(Gtk.Align.CENTER)
-        if installed:
-            action.connect("clicked", self._open_app, app)
-        else:
-            action.connect("clicked", self._start_app_action, app)
+        action = self._action_button(app, installed, update)
         row.append(action)
         click = Gtk.GestureClick()
         click.connect("released", lambda *_: self._show_details(None, app))
         row.add_controller(click)
         return row
+
+    def _action_button(self, app: App, installed: bool, update: bool = False) -> Gtk.Button:
+        action = Gtk.Button(label="Update" if update else "Open" if installed else "Get")
+        action.add_css_class("app-row-button")
+        action.set_valign(Gtk.Align.CENTER)
+        if installed and not update:
+            action.connect("clicked", self._open_app, app)
+        else:
+            action.connect("clicked", self._start_app_action, app)
+        return action
 
     def _load_visible_icons(self, flow: Gtk.FlowBox) -> bool:
         scroller = flow.get_parent()
@@ -584,8 +563,7 @@ class StoreWindow(Adw.ApplicationWindow):
         selected_category = category.casefold().strip()
         apps = [
             app for app in self._apps
-            if app.download_url
-            and app.package not in self._installed_packages
+            if (app.download_url or app.package in self._installed_packages)
             and (not needle or needle in " ".join(
                 (app.app_id, app.name, app.summary, app.package)
             ).casefold())
@@ -594,7 +572,7 @@ class StoreWindow(Adw.ApplicationWindow):
             })
         ]
         for app in apps:
-            self._append_app_card(self.results, app, installed=False)
+            self._append_app_card(self.results, app, app.package in self._installed_packages)
         if not apps:
             message = (
                 "The online app feed is unavailable. Check your connection and retry."
@@ -620,7 +598,6 @@ class StoreWindow(Adw.ApplicationWindow):
 
         for category, count in sorted(counts.items(), key=lambda item: item[0].casefold()):
             tile = Gtk.Button()
-            tile.add_css_class("card")
             tile.add_css_class("category-tile")
             tile.set_size_request(180, 92)
             content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
@@ -631,7 +608,7 @@ class StoreWindow(Adw.ApplicationWindow):
             labels.set_halign(Gtk.Align.START)
             name = Gtk.Label(label=category, xalign=0)
             name.add_css_class("heading")
-            total = Gtk.Label(label=f"{count} applications", xalign=0)
+            total = Gtk.Label(label=f"{count} app" + ("" if count == 1 else "s"), xalign=0)
             total.add_css_class("dim-label")
             total.add_css_class("caption")
             labels.append(name)
@@ -691,16 +668,16 @@ class StoreWindow(Adw.ApplicationWindow):
         self._active_category = category
         self._populate_category_apps(category)
 
-    def _start_app_action(self, button: Gtk.Button, app: App) -> None:
+    def _start_app_action(self, button: Gtk.Button, app: App, remove: bool = False) -> None:
         if self._transaction_busy:
             return
         self._transaction_busy = True
         button.set_sensitive(False)
-        installed = package_installed(app.package)
+        self.catalogue_status.get_parent().set_visible(True)
         self.catalogue_status.set_text(
-            f"Preparing {'removal' if installed else 'installation'} for {app.name}…"
+            f"Preparing {'removal' if remove else 'installation'} for {app.name}…"
         )
-        worker = self._prepare_remove_worker if installed else self._prepare_install_worker
+        worker = self._prepare_remove_worker if remove else self._prepare_install_worker
         threading.Thread(target=worker, args=(app,), daemon=True).start()
 
     def _prepare_install_worker(self, app: App) -> None:
@@ -798,53 +775,85 @@ class StoreWindow(Adw.ApplicationWindow):
 
     def _transaction_finished(self, success: bool, message: str):
         self._transaction_busy = False
+        self._notice = (message.splitlines() or [""])[0]
         self._refresh_catalogue()
-        self.catalogue_status.set_text(message)
         return GLib.SOURCE_REMOVE
 
     def _show_details(self, _button: Gtk.Button, app: App) -> None:
-        dialog = Adw.MessageDialog(
-            transient_for=self,
-            heading=app.name,
-            body=app.description or app.summary or "No description is available.",
-        )
-        details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-        details.set_margin_top(8)
-        app_icon = Gtk.Image.new_from_icon_name("application-x-executable")
-        app_icon.set_pixel_size(64)
-        app_icon.set_halign(Gtk.Align.START)
-        details.append(app_icon)
-        threading.Thread(target=self._load_icon_worker, args=(app_icon, app), daemon=True).start()
+        current = self.stack.get_visible_child_name()
+        if current != "detail":
+            self._previous_page = current
+        page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=20)
+        page.add_css_class("product")
+        installed = app.package in self._installed_packages
+
+        head = Gtk.Box(spacing=20)
+        icon = Gtk.Image.new_from_icon_name("application-x-executable")
+        icon.set_pixel_size(128)
+        threading.Thread(target=self._load_icon_worker, args=(icon, app), daemon=True).start()
+        head.append(icon)
+        titles = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, valign=Gtk.Align.CENTER)
+        name = Gtk.Label(label=app.name, xalign=0, wrap=True)
+        name.add_css_class("title-1")
+        summary = Gtk.Label(label=app.summary, xalign=0, wrap=True)
+        summary.add_css_class("dim-label")
+        titles.append(name)
+        titles.append(summary)
+        actions = Gtk.Box(spacing=8, margin_top=6)
+        if app.download_url or installed:
+            actions.append(self._action_button(app, installed, app.package in self._updates))
+        if installed and self._is_zenova_app(app):
+            remove = Gtk.Button(label="Remove")
+            remove.add_css_class("app-row-button")
+            remove.connect("clicked", self._start_app_action, app, True)
+            actions.append(remove)
+        titles.append(actions)
+        head.append(titles)
+        page.append(head)
+
+        facts = Gtk.Box(homogeneous=True)
+        facts.add_css_class("facts")
+        for label, value in (("Version", app.version or "—"),
+                             ("Category", app.categories[0] if app.categories else "—"),
+                             ("Developer", "Zenova" if self._is_zenova_app(app) else "—")):
+            column = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+            caption = Gtk.Label(label=label)
+            caption.add_css_class("dim-label")
+            caption.add_css_class("caption")
+            column.append(caption)
+            column.append(Gtk.Label(label=value, ellipsize=Pango.EllipsizeMode.END))
+            facts.append(column)
+        page.append(facts)
+
         if app.screenshots:
-            picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, height_request=260, width_request=440)
-            picture.set_visible(False)
-            details.append(picture)
+            strip = Gtk.Box(spacing=14)
+            scroller = Gtk.ScrolledWindow(vscrollbar_policy=Gtk.PolicyType.NEVER)
+            scroller.set_child(strip)
+            scroller.set_min_content_height(340)
+            page.append(scroller)
 
-            def load_screenshot() -> None:
-                paths = cache_app_screenshots(app)
-                if paths:
-                    GLib.idle_add(lambda: (picture.set_filename(str(paths[0])), picture.set_visible(True), False)[-1])
-            threading.Thread(target=load_screenshot, daemon=True).start()
+            def show_shots(paths):
+                for path in paths:
+                    picture = Gtk.Picture.new_for_filename(str(path))
+                    picture.set_size_request(540, 340)
+                    picture.add_css_class("screenshot")
+                    strip.append(picture)
+                return GLib.SOURCE_REMOVE
 
-        metadata = (
-            ("Application ID", app.app_id),
-            ("Package", app.package or "Not specified by catalogue"),
-            ("Version", app.version or "Not specified"),
-            ("Categories", ", ".join(app.categories) or "Not specified"),
-        )
-        for label_text, value_text in metadata:
-            row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
-            label = Gtk.Label(label=label_text, xalign=0)
-            label.add_css_class("caption")
-            label.add_css_class("dim-label")
-            value = Gtk.Label(label=value_text, xalign=0, wrap=True, selectable=True)
-            row.append(label)
-            row.append(value)
-            details.append(row)
-        dialog.set_extra_child(details)
-        dialog.add_response("close", "Close")
-        dialog.set_default_response("close")
-        dialog.present()
+            threading.Thread(
+                target=lambda: GLib.idle_add(show_shots, cache_app_screenshots(app)),
+                daemon=True,
+            ).start()
+
+        page.append(Gtk.Label(
+            label=app.description or app.summary or "No description is available.",
+            xalign=0, wrap=True, selectable=True,
+        ))
+        clamp = Adw.Clamp(maximum_size=940)
+        clamp.set_child(page)
+        self.detail_scroller.set_child(clamp)
+        self.stack.set_visible_child_name("detail")
+        self.back_button.set_visible(True)
 
 
 class StoreApplication(Adw.Application):

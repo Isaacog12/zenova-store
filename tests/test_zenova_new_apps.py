@@ -67,7 +67,7 @@ class NewZenovaAppTests(unittest.TestCase):
 
     def test_browser_address_normalisation(self):
         self.assertEqual(browser_core.normalise_address("example.com"), "https://example.com")
-        self.assertEqual(browser_core.normalise_address("hello world"), "https://duckduckgo.com/?q=hello%20world")
+        self.assertEqual(browser_core.normalise_address("hello world"), "https://www.google.com/search?q=hello%20world")
         self.assertEqual(browser_core.normalise_address("https://example.com"), "https://example.com")
 
     def test_browser_storage_ignores_invalid_json(self):

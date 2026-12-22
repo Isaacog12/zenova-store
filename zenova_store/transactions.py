@@ -24,6 +24,20 @@ def package_installed(package: str) -> bool:
     return result.returncode == 0 and result.stdout.strip() == "install ok installed"
 
 
+def update_available(package: str, version: str) -> bool:
+    """True when the feed version is newer than the installed one."""
+    if not PACKAGE_RE.fullmatch(package) or not version:
+        return False
+    installed = subprocess.run(
+        ["dpkg-query", "-W", "-f=${Version}", package],
+        text=True, capture_output=True, timeout=15, check=False,
+    ).stdout.strip()
+    return bool(installed) and subprocess.run(
+        ["dpkg", "--compare-versions", version, "gt", installed],
+        timeout=15, check=False,
+    ).returncode == 0
+
+
 def prepare_install(app: App) -> tuple[str, str]:
     """Download, hash-check, inspect and simulate; never changes installed packages."""
     if not app.download_url or not re.fullmatch(r"[0-9a-f]{64}", app.sha256):
