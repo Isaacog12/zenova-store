@@ -38,7 +38,7 @@ def read_metadata(path: str | Path) -> dict:
             artist = _tag(tags, "artist") or _tag(tags, "albumartist") or artist
             album = _tag(tags, "album") or album
             duration = float(getattr(getattr(audio, "info", None), "length", 0) or 0)
-    except (ImportError, OSError, ValueError, TypeError):
+    except Exception:
         pass
     return {"title": title, "artist": artist, "album": album, "duration": max(0.0, duration)}
 
