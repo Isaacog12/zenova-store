@@ -33,6 +33,7 @@ jobs:
       - name: Mirror source files into Tifebot
         run: |
           rsync -a --delete \
+            --exclude='/source/' \
             --exclude='.git/' \
             --exclude='.github/workflows/sync-tifebot.yml' \
             --exclude='.github/workflows/sync-from-isaacog12.yml' \
