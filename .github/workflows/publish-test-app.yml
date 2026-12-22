@@ -47,7 +47,12 @@ jobs:
             xvfb \
             dbus-x11 \
             wmctrl \
-            imagemagick
+            imagemagick \
+            debhelper \
+            dh-python \
+            pybuild-plugin-pyproject \
+            python3-all \
+            python3-setuptools
 
       - name: Capture real Zenova Music application screenshot
         run: python3 tools/capture_music_screenshot.py
