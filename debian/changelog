@@ -1,3 +1,11 @@
+zenova-store (0.2.4) unstable; urgency=medium
+
+  * Fix package publishing by installing the required native build toolchain.
+  * Publish the Store package in its verified self-update catalogue.
+  * Allow installed Zenova Store users to apply updates from the Updates page.
+
+ -- Zenova OS <packages@zenova.invalid>  Tue, 22 Dec 2026 22:05:00 +0100
+
 zenova-store (0.2.3) unstable; urgency=medium
 
   * Add Zenova Store to its own verified update feed.
@@ -71,14 +79,14 @@ zenova-store (0.1.4) unstable; urgency=medium
   * Add reviewed, no-removal APT install and single-package removal flows.
   * Add Zenova Hello as a harmless end-to-end Store test application.
 
- -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 13:30:00 +0100
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 13:30:00 +0000
 
 zenova-store (0.1.3) unstable; urgency=medium
 
   * Fix navigation activation before the page stack was initialized.
   * Host the Libadwaita header bar in Adw.ToolbarView.
 
- -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 12:45:00 +0100
+ -- Zenova OS <packages@zenova-store>  Mon, 21 Dec 2026 12:45:00 +0000
 
 zenova-store (0.1.2) unstable; urgency=medium
 
@@ -86,7 +94,7 @@ zenova-store (0.1.2) unstable; urgency=medium
   * Add graphical category tiles and clearer application details.
   * Add a native Libadwaita title bar with desktop window controls.
 
- -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 12:28:00 +0100
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 12:28:00 +0000
 
 zenova-store (0.1.1) unstable; urgency=medium
 
@@ -94,7 +102,7 @@ zenova-store (0.1.1) unstable; urgency=medium
   * Add category browsing and application detail dialogs.
   * Remove unused AppStream CLI and catalogue package dependencies.
 
- -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 12:20:00 +0100
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 12:20:00 +0000
 
 zenova-store (0.1.0) unstable; urgency=medium
 
