@@ -28,7 +28,8 @@ jobs:
             dh-python \
             pybuild-plugin-pyproject \
             python3-all \
-            python3-setuptools \\\n            python3-mutagen
+            python3-setuptools \
+            python3-mutagen
 
       - name: Compile Store, app and feed Python modules
         run: |
