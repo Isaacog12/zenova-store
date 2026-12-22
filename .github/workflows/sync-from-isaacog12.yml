@@ -1,0 +1,51 @@
+name: Sync Isaacog12 main to Tifebot
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/5 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-isaacog12-to-tifebot
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Tifebot repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          token: ${{ secrets.TIFEBOT_SYNC_TOKEN }}
+
+      - name: Check out Isaacog12 source of truth
+        uses: actions/checkout@v4
+        with:
+          repository: Isaacog12/zenova-store
+          ref: main
+          path: source
+          token: ${{ github.token }}
+
+      - name: Mirror source files into Tifebot
+        run: |
+          rsync -a --delete \
+            --exclude='.git/' \
+            --exclude='.github/workflows/sync-tifebot.yml' \
+            --exclude='.github/workflows/sync-from-isaacog12.yml' \
+            source/ ./
+
+      - name: Commit and push changes
+        run: |
+          git config user.name "Tifebot"
+          git config user.email "103057455+Tifebot@users.noreply.github.com"
+          if [ -n "$(git status --porcelain)" ]; then
+            git add -A
+            git commit -m "chore: sync from Isaacog12 main"
+            git push origin HEAD:main
+          else
+            echo "Tifebot main is already up to date."
+          fi
