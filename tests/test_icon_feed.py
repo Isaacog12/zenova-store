@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from zenova_store.catalog import App, cache_app_icon, load_online_apps
+from zenova_store.catalog import RELEASE_BASE, App, cache_app_icon, load_online_apps
 
 
 class IconFeedTests(unittest.TestCase):
@@ -32,24 +32,18 @@ class IconFeedTests(unittest.TestCase):
             }],
         }
         catalogue_bytes = json.dumps(catalogue).encode()
-        release = {
-            "draft": False,
-            "prerelease": True,
-            "assets": [
-                {"name": "catalog.json", "digest": "sha256:" + hashlib.sha256(catalogue_bytes).hexdigest(),
-                 "browser_download_url": "https://example.test/catalog.json"},
-                {"name": "zenova-example_1.0.0_all.deb", "digest": "sha256:" + hashlib.sha256(package).hexdigest(),
-                 "browser_download_url": "https://example.test/app.deb"},
-                {"name": "name.zenova.Example.svg", "digest": "sha256:" + hashlib.sha256(icon).hexdigest(),
-                 "browser_download_url": "https://example.test/icon.svg"},
-            ],
-        }
+        sums = "".join(
+            f"{hashlib.sha256(data).hexdigest()}  {name}\n" for name, data in (
+                ("catalog.json", catalogue_bytes),
+                ("zenova-example_1.0.0_all.deb", package),
+                ("name.zenova.Example.svg", icon),
+            )
+        ).encode()
         with patch("zenova_store.catalog.urllib.request.urlopen",
-                   side_effect=[io.BytesIO(json.dumps(release).encode()),
-                                io.BytesIO(catalogue_bytes)]):
+                   side_effect=[io.BytesIO(sums), io.BytesIO(catalogue_bytes)]):
             apps = load_online_apps()
         self.assertEqual(len(apps), 1)
-        self.assertEqual(apps[0].icon_asset_url, "https://example.test/icon.svg")
+        self.assertEqual(apps[0].icon_asset_url, RELEASE_BASE + "name.zenova.Example.svg")
         self.assertEqual(apps[0].icon_sha256, hashlib.sha256(icon).hexdigest())
 
     def test_icon_cache_download_is_verified_and_reused(self) -> None:
