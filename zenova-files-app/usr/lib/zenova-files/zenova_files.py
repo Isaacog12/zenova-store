@@ -2,7 +2,7 @@
 from __future__ import annotations
 import os
 import shutil
-import subprocess
+import time
 from pathlib import Path
 import gi
 gi.require_version("Gtk", "4.0")
@@ -37,170 +37,333 @@ def copy_or_move(source: Path, destination: Path, move: bool = False) -> Path:
         shutil.copy2(source, destination, follow_symlinks=False)
     return destination
 
+CSS = """
+.side { background: mix(@window_bg_color, @window_fg_color, 0.06); border-right: 1px solid alpha(@window_fg_color, 0.12); padding: 0 10px 10px; }
+.side list { background: none; }
+.side row { border-radius: 6px; padding: 4px 8px; }
+.side row:selected { background: alpha(@window_fg_color, 0.12); color: @window_fg_color; }
+.side row image { color: #007aff; }
+.side .section { font-size: 11px; font-weight: 700; opacity: 0.55; margin: 8px 8px 4px; }
+.pane { background: @view_bg_color; }
+flowboxchild { border-radius: 8px; padding: 6px; }
+flowboxchild:selected, .files row:selected { background: #0a64d8; color: white; }
+.files row:nth-child(even):not(:selected) { background: alpha(@window_fg_color, 0.04); }
+.footer { border-top: 1px solid alpha(@window_fg_color, 0.12); padding: 3px 12px; font-size: 11px; }
+"""
+
+def free_name(folder: Path, name: str) -> Path:
+    target, number = folder / name, 1
+    stem, suffix = Path(name).stem, Path(name).suffix
+    while target.exists():
+        target = folder / f"{stem} copy{'' if number == 1 else f' {number}'}{suffix}"
+        number += 1
+    return target
+
 class FilesWindow(Adw.ApplicationWindow):
     def __init__(self, app):
         super().__init__(application=app, title="Zenova Files", default_width=1080, default_height=700)
         self.current = Path.home()
-        self.selected: Path | None = None
-        self.clipboard: tuple[Path, bool] | None = None
-        root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
-        header = Adw.HeaderBar()
-        self.back = Gtk.Button(icon_name="go-previous-symbolic", tooltip_text="Back to home")
-        self.up = Gtk.Button(icon_name="go-up-symbolic", tooltip_text="Parent folder")
-        self.refresh = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Refresh")
-        header.pack_start(self.back)
-        header.pack_start(self.up)
-        header.pack_start(self.refresh)
-        self.path_entry = Gtk.Entry(hexpand=True, placeholder_text="Enter a folder path")
-        self.path_entry.set_text(str(self.current))
-        header.set_title_widget(self.path_entry)
-        root.append(header)
-        tools = Gtk.Box(spacing=6, margin_start=12, margin_end=12, margin_top=8, margin_bottom=8)
-        self.search = Gtk.SearchEntry(placeholder_text="Search this folder", hexpand=True)
-        self.name_entry = Gtk.Entry(placeholder_text="New folder name / new name", width_chars=22)
-        for label, callback in (("New folder", self.new_folder), ("Rename", self.rename),
-                                ("Copy", self.copy), ("Cut", self.cut), ("Paste", self.paste),
-                                ("Delete", self.delete_selected)):
-            button = Gtk.Button(label=label)
-            button.connect("clicked", callback)
-            tools.append(button)
-        tools.append(self.name_entry)
-        tools.append(self.search)
-        root.append(tools)
-        self.status = Gtk.Label(xalign=0, margin_start=14, margin_bottom=6, css_classes=["dim-label"])
-        root.append(self.status)
-        self.listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.SINGLE, show_separators=True)
-        scroll = Gtk.ScrolledWindow(vexpand=True)
-        scroll.set_child(self.listing)
-        root.append(scroll)
-        self.set_content(root)
-        self.back.connect("clicked", lambda *_: self.navigate(Path.home()))
-        self.up.connect("clicked", lambda *_: self.navigate(self.current.parent))
-        self.refresh.connect("clicked", lambda *_: self.render())
-        self.path_entry.connect("activate", lambda entry: self.navigate(Path(entry.get_text()).expanduser()))
+        self.past: list[Path] = []
+        self.future: list[Path] = []
+        self.clipboard: tuple[list[Path], bool] = ([], False)
+        self.paths: list[Path] = []
+        self.hidden = False
+
+        root = Gtk.Box()
+        side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=190)
+        side.add_css_class("side")
+        lights = Gtk.WindowControls(side=Gtk.PackType.START, height_request=46, halign=Gtk.Align.START)
+        side.append(Gtk.WindowHandle(child=lights))
+        side.append(Gtk.Label(label="Favourites", xalign=0, css_classes=["section"]))
+        self.places = Gtk.ListBox()
+        home = Path.home()
+        for name, icon, path in (("Home", "user-home-symbolic", home),
+                *((n, f"folder-{i}-symbolic", home / n) for n, i in (("Documents", "documents"),
+                  ("Downloads", "download"), ("Pictures", "pictures"), ("Music", "music"), ("Videos", "videos"))),
+                ("Computer", "drive-harddisk-symbolic", Path("/"))):
+            if not path.is_dir():
+                continue
+            line = Gtk.Box(spacing=8)
+            line.append(Gtk.Image.new_from_icon_name(icon))
+            line.append(Gtk.Label(label=name))
+            row = Gtk.ListBoxRow(child=line)
+            row.path = path
+            self.places.append(row)
+        self.places.connect("row-activated", lambda _l, row: self.navigate(row.path))
+        side.append(self.places)
+        root.append(side)
+
+        main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, hexpand=True)
+        main.add_css_class("pane")
+        bar = Adw.HeaderBar(show_start_title_buttons=False, show_end_title_buttons=False)
+        self.back = self.tool("go-previous-symbolic", "Back", self.go_back)
+        self.forward = self.tool("go-next-symbolic", "Forward", self.go_forward)
+        bar.pack_start(self.back)
+        bar.pack_start(self.forward)
+        self.heading = Gtk.Label(css_classes=["heading"])
+        bar.set_title_widget(self.heading)
+        self.search = Gtk.SearchEntry(placeholder_text="Search", width_chars=16)
         self.search.connect("search-changed", lambda *_: self.render())
-        self.listing.connect("row-selected", self.select_row)
-        self.listing.connect("row-activated", self.activate_row)
-        self.navigate(self.current)
+        bar.pack_end(self.search)
+        bar.pack_end(self.tool("user-trash-symbolic", "Move to Trash", self.trash))
+        bar.pack_end(self.tool("folder-new-symbolic", "New folder", self.new_folder))
+        self.view_button = Gtk.ToggleButton(icon_name="view-list-symbolic", tooltip_text="List view")
+        self.view_button.connect("toggled", lambda *_: self.render())
+        bar.pack_end(self.view_button)
+        main.append(bar)
+
+        self.grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.MULTIPLE, valign=Gtk.Align.START,
+                                homogeneous=True, max_children_per_line=12, activate_on_single_click=False,
+                                margin_top=12, margin_start=12, margin_end=12)
+        self.grid.connect("child-activated", lambda _g, child: self.open_item(child.path))
+        self.listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.MULTIPLE, activate_on_single_click=False)
+        self.listing.add_css_class("files")
+        self.listing.connect("row-activated", lambda _l, row: self.open_item(row.path))
+        self.views = Gtk.Stack(vexpand=True)
+        for name, widget in (("grid", self.grid), ("list", self.listing)):
+            self.views.add_named(Gtk.ScrolledWindow(child=widget), name)
+        main.append(self.views)
+        self.status = Gtk.Label(xalign=0, ellipsize=2)
+        self.status.add_css_class("footer")
+        main.append(self.status)
+        root.append(main)
+        self.set_content(root)
+
+        self.menu = Gio.Menu()
+        for section in ((("Open", "open"),), (("New Folder", "new"), ("Rename", "rename")),
+                        (("Copy", "copy"), ("Cut", "cut"), ("Paste", "paste")),
+                        (("Move to Trash", "trash"), ("Show Hidden Files", "hidden"))):
+            group = Gio.Menu()
+            for label, action in section:
+                group.append(label, f"win.{action}")
+            self.menu.append_section(None, group)
+        for name, keys, callback in (
+            ("open", ["<Control>o"], lambda: [self.open_item(p) for p in self.selection()[:1]]),
+            ("new", ["<Control><Shift>n"], self.new_folder), ("rename", ["F2"], self.rename),
+            ("copy", ["<Control>c"], lambda: self.take(False)), ("cut", ["<Control>x"], lambda: self.take(True)),
+            ("paste", ["<Control>v"], self.paste), ("trash", ["Delete"], self.trash),
+            ("hidden", ["<Control>h"], self.toggle_hidden),
+            ("back", ["<Alt>Left"], self.go_back), ("forward", ["<Alt>Right"], self.go_forward),
+            ("up", ["<Alt>Up"], lambda: self.navigate(self.current.parent)),
+        ):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda _a, _p, run=callback: run())
+            self.add_action(action)
+            app.set_accels_for_action(f"win.{name}", keys)
+        click = Gtk.GestureClick(button=3)
+        click.connect("pressed", self.context_menu)
+        self.views.add_controller(click)
+        self.navigate(self.current, remember=False)
+
+    def tool(self, icon, tip, callback):
+        button = Gtk.Button(icon_name=icon, tooltip_text=tip)
+        button.connect("clicked", lambda *_: callback())
+        return button
 
     def message(self, text):
         self.status.set_text(text)
 
-    def navigate(self, path: Path):
+    def navigate(self, path: Path, remember: bool = True):
         try:
             target = path.expanduser().resolve(strict=True)
-            if not target.is_dir():
-                raise NotADirectoryError(str(target))
-            if not os.access(target, os.R_OK):
-                raise PermissionError(str(target))
-            self.current = target
-            self.path_entry.set_text(str(target))
-            self.selected = None
-            self.render()
+            if not target.is_dir() or not os.access(target, os.R_OK):
+                raise PermissionError("not a readable folder")
         except (OSError, RuntimeError) as exc:
             self.message(f"Cannot open folder: {exc}")
+            return False
+        if remember and target != self.current:
+            self.past.append(self.current)
+            self.future.clear()
+        self.current = target
+        self.search.set_text("")
+        self.render()
+        return True
+
+    def go_back(self):
+        if self.past:
+            here = self.current
+            if self.navigate(self.past.pop(), remember=False):
+                self.future.append(here)
+                self.render()
+
+    def go_forward(self):
+        if self.future:
+            here = self.current
+            if self.navigate(self.future.pop(), remember=False):
+                self.past.append(here)
+                self.render()
 
     def render(self):
-        child = self.listing.get_first_child()
-        while child:
-            nxt = child.get_next_sibling()
-            self.listing.remove(child)
-            child = nxt
+        for view in (self.grid, self.listing):
+            while child := view.get_first_child():
+                view.remove(child)
+        as_list = self.view_button.get_active()
+        self.views.set_visible_child_name("list" if as_list else "grid")
+        self.heading.set_text(self.current.name or "Computer")
+        self.back.set_sensitive(bool(self.past))
+        self.forward.set_sensitive(bool(self.future))
+        self.places.unselect_all()
+        row = self.places.get_first_child()
+        while row:
+            if row.path == self.current:
+                self.places.select_row(row)
+            row = row.get_next_sibling()
         query = self.search.get_text().casefold()
         try:
             entries = sorted(self.current.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold()))
-            visible = [p for p in entries if query in p.name.casefold()]
-            for path in visible:
-                row = Gtk.ListBoxRow()
-                line = Gtk.Box(spacing=12, margin_start=12, margin_end=12, margin_top=8, margin_bottom=8)
-                icon = Gtk.Image.new_from_icon_name("folder-symbolic" if path.is_dir() else "text-x-generic-symbolic")
-                icon.set_pixel_size(24)
-                line.append(icon)
-                label = Gtk.Label(label=path.name, xalign=0, hexpand=True)
-                line.append(label)
-                try:
-                    info = "Folder" if path.is_dir() else human_size(path.stat().st_size)
-                except OSError:
-                    info = "Unavailable"
-                line.append(Gtk.Label(label=info, css_classes=["dim-label"]))
-                row.set_child(line)
-                row.file_path = path
-                self.listing.append(row)
-            self.message(f"{len(visible)} items  ·  {self.current}")
+            free = human_size(shutil.disk_usage(self.current).free)
         except OSError as exc:
             self.message(f"Cannot list this folder: {exc}")
+            return
+        self.paths = [p for p in entries if query in p.name.casefold()
+                      and (self.hidden or not p.name.startswith("."))]
+        for path in self.paths:
+            self.add_item(path, as_list)
+        self.message(f"{self.current}  —  {len(self.paths)} items, {free} available")
 
-    def select_row(self, _list, row):
-        self.selected = getattr(row, "file_path", None) if row else None
+    def add_item(self, path: Path, as_list: bool):
+        folder = path.is_dir()
+        kind, _uncertain = Gio.content_type_guess(path.name, None)
+        icon = Gtk.Image.new_from_gicon(Gio.content_type_get_icon("inode/directory" if folder else kind))
+        try:
+            info = path.stat()
+        except OSError:
+            info = None
+        if not folder and kind.startswith("image/") and info and info.st_size < 4_000_000:
+            icon.set_from_file(str(path))
+        icon.set_pixel_size(20 if as_list else 64)
+        box = Gtk.Box(spacing=8, orientation=Gtk.Orientation.HORIZONTAL if as_list else Gtk.Orientation.VERTICAL)
+        box.append(icon)
+        name = Gtk.Label(label=path.name, ellipsize=2, max_width_chars=14)
+        box.append(name)
+        if as_list:
+            name.set_xalign(0)
+            name.set_hexpand(True)
+            modified = time.strftime("%d %b %Y, %H:%M", time.localtime(info.st_mtime)) if info else "—"
+            size = "—" if folder or not info else human_size(info.st_size)
+            for text, width in ((modified, 18), (size, 10),
+                                ("Folder" if folder else Gio.content_type_get_description(kind), 18)):
+                box.append(Gtk.Label(label=text, width_chars=width, max_width_chars=width,
+                                     ellipsize=3, xalign=0))
+            child = Gtk.ListBoxRow(child=box)
+            child.path = path
+            self.listing.append(child)
+        else:
+            box.set_tooltip_text(path.name)
+            child = Gtk.FlowBoxChild(child=box)
+            child.path = path
+            self.grid.append(child)
 
-    def activate_row(self, _list, row):
-        path = getattr(row, "file_path", None)
-        if path and path.is_dir():
+    def selection(self) -> list[Path]:
+        if self.view_button.get_active():
+            return [row.path for row in self.listing.get_selected_rows()]
+        return [child.path for child in self.grid.get_selected_children()]
+
+    def context_menu(self, _gesture, _count, x, y):
+        from gi.repository import Gdk
+        if self.view_button.get_active():
+            item = self.listing.get_row_at_y(int(y))
+            if item and not item.is_selected():
+                self.listing.unselect_all()
+                self.listing.select_row(item)
+        else:
+            item = self.grid.get_child_at_pos(int(x), int(y))
+            if item and not item.is_selected():
+                self.grid.unselect_all()
+                self.grid.select_child(item)
+        popover = Gtk.PopoverMenu.new_from_model(self.menu)
+        popover.set_parent(self.views)
+        area = Gdk.Rectangle()
+        area.x, area.y, area.width, area.height = int(x), int(y), 1, 1
+        popover.set_pointing_to(area)
+        popover.popup()
+
+    def open_item(self, path: Path):
+        if path.is_dir():
             self.navigate(path)
-        elif path:
-            try:
-                open_path(path)
-            except Exception as exc:
-                self.message(f"Could not open file: {exc}")
-
-    def new_folder(self, *_):
-        name = self.name_entry.get_text().strip()
-        if not name or name in {".", ".."} or "/" in name or "\\" in name:
-            self.message("Enter a valid folder name first.")
             return
         try:
-            (self.current / name).mkdir()
-            self.name_entry.set_text("")
-            self.render()
-        except OSError as exc:
-            self.message(f"Could not create folder: {exc}")
-
-    def rename(self, *_):
-        name = self.name_entry.get_text().strip()
-        if not self.selected or not name or name in {".", ".."} or "/" in name or "\\" in name:
-            self.message("Select an item and enter a valid new name.")
-            return
-        try:
-            self.selected.rename(self.selected.with_name(name))
-            self.name_entry.set_text("")
-            self.render()
-        except OSError as exc:
-            self.message(f"Rename failed: {exc}")
-
-    def copy(self, *_):
-        if self.selected:
-            self.clipboard = (self.selected, False)
-            self.message(f"Copied: {self.selected.name}")
-
-    def cut(self, *_):
-        if self.selected:
-            self.clipboard = (self.selected, True)
-            self.message(f"Ready to move: {self.selected.name}")
-
-    def paste(self, *_):
-        if not self.clipboard:
-            self.message("Nothing to paste.")
-            return
-        source, move = self.clipboard
-        target = self.current / source.name
-        try:
-            copy_or_move(source, target, move=move)
-            if move:
-                self.clipboard = None
-            self.render()
-        except OSError as exc:
-            self.message(f"Paste failed: {exc}")
-
-    def delete_selected(self, *_):
-        if not self.selected:
-            self.message("Select an item to move it to Trash.")
-            return
-        try:
-            Gio.File.new_for_path(str(self.selected)).trash(None)
-            self.selected = None
-            self.render()
+            open_path(path)
         except Exception as exc:
-            self.message(f"Could not move item to Trash: {exc}")
+            self.message(f"Could not open file: {exc}")
+
+    def toggle_hidden(self):
+        self.hidden = not self.hidden
+        self.render()
+
+    def ask_name(self, title, initial, apply):
+        entry = Gtk.Entry(text=initial, activates_default=True)
+        dialog = Adw.MessageDialog(transient_for=self, heading=title, extra_child=entry)
+        dialog.add_response("cancel", "Cancel")
+        dialog.add_response("ok", "OK")
+        dialog.set_default_response("ok")
+
+        def done(_dialog, response):
+            name = entry.get_text().strip()
+            if response != "ok":
+                return
+            if name in {"", ".", ".."} or "/" in name:
+                self.message("That name is not valid.")
+                return
+            try:
+                apply(name)
+                self.render()
+            except OSError as exc:
+                self.message(f"{title} failed: {exc}")
+
+        dialog.connect("response", done)
+        dialog.present()
+
+    def new_folder(self):
+        self.ask_name("New Folder", "untitled folder", lambda name: (self.current / name).mkdir())
+
+    def rename(self):
+        chosen = self.selection()
+        if len(chosen) != 1:
+            self.message("Select one item to rename.")
+            return
+        old = chosen[0]
+
+        def apply(name):
+            target = old.with_name(name)
+            if target != old and target.exists():
+                raise FileExistsError("That name is already taken.")
+            old.rename(target)
+
+        self.ask_name("Rename", old.name, apply)
+
+    def take(self, move: bool):
+        chosen = self.selection()
+        if chosen:
+            self.clipboard = (chosen, move)
+            self.message(f"{len(chosen)} item(s) ready to {'move' if move else 'copy'}")
+
+    def paste(self):
+        sources, move = self.clipboard
+        failed = ""
+        for source in sources:
+            if move and source.parent == self.current:
+                continue
+            try:
+                copy_or_move(source, free_name(self.current, source.name), move=move)
+            except (OSError, ValueError) as exc:
+                failed = f"Paste failed: {exc}"
+        if move and not failed:
+            self.clipboard = ([], False)
+        self.render()
+        if failed:
+            self.message(failed)
+
+    def trash(self):
+        failed = ""
+        for path in self.selection():
+            try:
+                Gio.File.new_for_path(str(path)).trash(None)
+            except Exception as exc:
+                failed = f"Could not move to Trash: {exc}"
+        self.render()
+        if failed:
+            self.message(failed)
 
 def mac_style(app):
     def load(_app):
@@ -220,8 +383,8 @@ window { font-family: Inter, sans-serif; }
 button:not(.circular) { border-radius: 7px; }
 entry { border-radius: 8px; }
 button.suggested-action { background: #007aff; color: white; }
-list, .boxed-list { border-radius: 10px; }
-""")
+list, .boxed-list { border-radius: 0; }
+""" + CSS.encode())
         Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
     app.connect("startup", load)
 
