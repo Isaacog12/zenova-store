@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>name.zenova.Music</id>
+  <name>Zenova Music</name>
+  <summary>Your music, beautifully organised</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <description>
+    <p>Zenova Music is a native desktop music library and audio player. Scan your music folders, browse your collection, create playlists, save favourites and enjoy playback in a focused, polished interface.</p>
+    <p>Your audio stays on your device. Zenova Music does not upload, redistribute or download copyrighted music.</p>
+  </description>
+  <launchable type="desktop-id">name.zenova.Music.desktop</launchable>
+  <categories><category>AudioVideo</category><category>Audio</category><category>Player</category></categories>
+  <provides><binary>zenova-music</binary></provides>
+  <pkgname>zenova-music</pkgname>
+  <releases><release version="0.1.0" date="2026-12-22"/></releases>
+</component>
