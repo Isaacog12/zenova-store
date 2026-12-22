@@ -18,7 +18,10 @@ def normalise_address(value: str) -> str:
     if not value:
         return "https://duckduckgo.com/"
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value):
-        return value
+        parsed = urlparse(value)
+        if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
+            return value
+        return "https://duckduckgo.com/?q=" + quote(value)
     if " " in value or "." not in value:
         return "https://duckduckgo.com/?q=" + quote(value)
     return "https://" + value
@@ -55,9 +58,13 @@ class BrowserWindow(Adw.ApplicationWindow):
         self.address.set_icon_from_icon_name(Gtk.EntryIconPosition.SECONDARY, "security-high-symbolic")
         header.set_title_widget(self.address)
         self.bookmark = Gtk.Button(icon_name="bookmark-new-symbolic", tooltip_text="Bookmark this page")
+        self.bookmarks_button = Gtk.Button(label="Bookmarks")
+        self.history_button = Gtk.Button(label="History")
         self.private_button = Gtk.ToggleButton(label="Private")
         self.new_tab_button = Gtk.Button(icon_name="tab-new-symbolic", tooltip_text="New tab")
         header.pack_end(self.bookmark)
+        header.pack_end(self.bookmarks_button)
+        header.pack_end(self.history_button)
         header.pack_end(self.private_button)
         header.pack_end(self.new_tab_button)
         root.append(header)
@@ -72,6 +79,8 @@ class BrowserWindow(Adw.ApplicationWindow):
         self.home.connect("clicked", lambda *_: self.navigate("https://duckduckgo.com/"))
         self.address.connect("activate", lambda entry: self.navigate(normalise_address(entry.get_text())))
         self.bookmark.connect("clicked", self.add_bookmark)
+        self.bookmarks_button.connect("clicked", lambda *_: self.show_saved(self.bookmarks, "Bookmarks"))
+        self.history_button.connect("clicked", lambda *_: self.show_saved(self.history, "History"))
         self.new_tab_button.connect("clicked", lambda *_: self.new_tab())
         self.private_button.connect("toggled", self.toggle_private)
         self.new_tab()
@@ -89,32 +98,71 @@ class BrowserWindow(Adw.ApplicationWindow):
         view.connect("load-changed", self.load_changed)
         view.connect("load-failed", self.load_failed)
         view.connect("download-started", self.download_started)
+        view.is_private = private
         label = Gtk.Label(label="Private tab" if private else "New tab")
-        page = self.tabs.append_page(view, label)
+        tab = Gtk.Box(spacing=4)
+        tab.append(label)
+        close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Close tab")
+        close.set_has_frame(False)
+        close.connect("clicked", lambda _button, current=view: self.close_tab(current))
+        tab.append(close)
+        page = self.tabs.append_page(view, tab)
         self.tabs.set_tab_reorderable(view, True)
         self.tabs.set_current_page(page)
         view.load_uri(uri)
         return view
 
+    def close_tab(self, view):
+        page = self.tabs.page_num(view)
+        if page >= 0:
+            self.tabs.remove_page(page)
+        if self.tabs.get_n_pages() == 0:
+            self.new_tab()
+
     def navigate(self, uri):
         view = self.active_view()
         if view:
-            view.load_uri(uri)
+            view.load_uri(normalise_address(uri))
+
+    def show_saved(self, items, heading):
+        window = Gtk.Window(title=heading, transient_for=self, modal=True,
+                            default_width=520, default_height=440)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8,
+                      margin_start=14, margin_end=14, margin_top=14, margin_bottom=14)
+        box.append(Gtk.Label(label=heading, xalign=0, css_classes=["title-2"]))
+        listing = Gtk.ListBox(selection_mode=Gtk.SelectionMode.NONE, show_separators=True)
+        for item in reversed(items[-100:]):
+            uri = item.get("uri", "")
+            if not uri:
+                continue
+            button = Gtk.Button(label=item.get("title") or uri, halign=Gtk.Align.FILL)
+            button.connect("clicked", lambda _button, address=uri: (self.navigate(address), window.close()))
+            listing.append(button)
+        scroll = Gtk.ScrolledWindow(vexpand=True)
+        scroll.set_child(listing)
+        box.append(scroll)
+        close = Gtk.Button(label="Close", halign=Gtk.Align.END)
+        close.connect("clicked", lambda *_: window.close())
+        box.append(close)
+        window.set_child(box)
+        window.present()
 
     def load_changed(self, view, event):
         uri = view.get_uri() or ""
         if event == WebKit.LoadEvent.COMMITTED:
             if self.tabs.get_current_page() >= 0:
                 self.address.set_text(uri)
-            if uri.startswith(("http://", "https://")) and not self.private:
-                self.history.append({"uri": uri})
+            if uri.startswith(("http://", "https://")) and not getattr(view, "is_private", False):
+                self.history.append({"title": view.get_title() or uri, "uri": uri})
                 write_json("history.json", self.history)
         elif event == WebKit.LoadEvent.FINISHED:
             title = view.get_title() or "Zenova Browser"
             index = self.tabs.page_num(view)
             tab_label = self.tabs.get_tab_label(view)
-            if isinstance(tab_label, Gtk.Label):
-                tab_label.set_text(title[:24])
+            if isinstance(tab_label, Gtk.Box):
+                label = tab_label.get_first_child()
+                if isinstance(label, Gtk.Label):
+                    label.set_text(title[:24])
             self.status.set_text(uri)
 
     def load_failed(self, _view, _event, uri, error):
@@ -124,6 +172,9 @@ class BrowserWindow(Adw.ApplicationWindow):
     def add_bookmark(self, *_):
         view = self.active_view()
         if not view or not view.get_uri():
+            return
+        if getattr(view, "is_private", False):
+            self.status.set_text("Bookmarks are disabled in private tabs.")
             return
         item = {"title": view.get_title() or view.get_uri(), "uri": view.get_uri()}
         if item not in self.bookmarks:
