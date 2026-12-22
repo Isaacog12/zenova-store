@@ -1,3 +1,10 @@
+zenova-store (0.2.3) unstable; urgency=medium
+
+  * Add Zenova Store to its own verified update feed.
+  * Allow the Store to update itself from the Updates page using APT.
+
+ -- Zenova OS <packages@zenova.invalid>  Tue, 22 Dec 2026 21:00:00 +0100
+
 zenova-store (0.2.2) unstable; urgency=medium
 
   * Fix "Can't connect to the Store" caused by GitHub's API rate limit.
