@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Music
+Comment=Your music, beautifully organised
+Exec=zenova-music
+Icon=name.zenova.Music
+Terminal=false
+Categories=AudioVideo;Audio;Player;Music;
+StartupNotify=true
+StartupWMClass=name.zenova.Music
