@@ -150,7 +150,7 @@ class MusicLibrary:
         elif section == "artists":
             sql += " ORDER BY t.artist COLLATE NOCASE, t.album COLLATE NOCASE, t.title COLLATE NOCASE"
         elif section == "albums":
-            sql += " ORDER BY t.album COLLATE NOCASE, t.track_number, t.title COLLATE NOCASE"
+            sql += " ORDER BY t.album COLLATE NOCASE, t.title COLLATE NOCASE"
         else:
             sql += " ORDER BY t.title COLLATE NOCASE, t.artist COLLATE NOCASE"
         with self._connect() as db:
