@@ -166,6 +166,47 @@ def build_feed() -> list[dict]:
             "screenshots": screenshot_entries,
         })
 
+    # Include Zenova Store itself in the signed app feed so the Store can
+    # update through the same verified, reviewed APT transaction as other apps.
+    store_packages = sorted(dist.glob("zenova-store_*.deb"))
+    if store_packages:
+        store_package = store_packages[-1]
+        package_name = subprocess.run(
+            ["dpkg-deb", "-f", str(store_package), "Package"],
+            text=True, capture_output=True, check=True,
+        ).stdout.strip()
+        package_version = subprocess.run(
+            ["dpkg-deb", "-f", str(store_package), "Version"],
+            text=True, capture_output=True, check=True,
+        ).stdout.strip()
+        if package_name != "zenova-store" or not package_version:
+            raise ValueError("The Store update package has an unexpected identity.")
+        icon_source = Path("data/icons/hicolor/scalable/apps/name.zenova.Store.svg")
+        if not icon_source.is_file():
+            raise ValueError("The Zenova Store application icon is missing.")
+        icon_asset = "name.zenova.Store.svg"
+        icon_destination = dist / icon_asset
+        shutil.copyfile(icon_source, icon_destination)
+        icon_digest = hashlib.sha256(icon_destination.read_bytes()).hexdigest()
+        apps.append({
+            "name": "Zenova Store",
+            "app_id": "name.zenova.Store",
+            "package": package_name,
+            "version": package_version,
+            "summary": "Discover and update applications for Zenova.",
+            "categories": ["System", "Utility"],
+            "icon": "name.zenova.Store",
+            "asset": store_package.name,
+            "icon_asset": icon_asset,
+            "icon_sha256": icon_digest,
+            "description": (
+                "Zenova Store is the native application centre for discovering, "
+                "installing and updating Zenova applications. Store updates are "
+                "verified and installed through the system package manager."
+            ),
+            "screenshots": [],
+        })
+
     catalogue = {"schema": 2, "apps": apps}
     (dist / "catalog.json").write_text(json.dumps(catalogue, indent=2) + "\n", encoding="utf-8")
     return apps
