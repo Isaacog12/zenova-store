@@ -312,7 +312,7 @@ class MusicWindow(Adw.ApplicationWindow):
             self.library.add_to_playlist(playlists[selected]["id"], track["id"])
             self._refresh_playlists()
             self.status.set_text(f"Added “{track['title']}” to {playlists[selected]['name']}.")
-        dialog.destroy()
+        dialog.close()
 
     def _choose_folder(self, *_args):
         chooser = Gtk.FileChooserNative.new("Choose Music Folder", self, Gtk.FileChooserAction.SELECT_FOLDER,
