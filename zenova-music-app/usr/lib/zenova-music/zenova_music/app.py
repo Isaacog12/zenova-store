@@ -247,7 +247,7 @@ class MusicWindow(Adw.ApplicationWindow):
             content.append(labels)
             duration = Gtk.Label(label=self._format_time(track["duration"]), css_classes=["caption", "music-muted"])
             content.append(duration)
-            favorite = Gtk.ToggleButton(icon_name="starred-symbolic" if track["favorite"] else "non-starred-symbolic")
+            favorite = Gtk.ToggleButton()\n            favorite.set_child(Gtk.Image.new_from_icon_name("starred-symbolic" if track["favorite"] else "non-starred-symbolic"))
             favorite.set_active(bool(track["favorite"]))
             favorite.add_css_class("flat")
             favorite.set_tooltip_text("Remove from favorites" if track["favorite"] else "Add to favorites")
@@ -263,7 +263,7 @@ class MusicWindow(Adw.ApplicationWindow):
 
     def _favorite_toggled(self, button, track):
         self.library.set_favorite(track["id"], button.get_active())
-        button.set_tooltip_text("Remove from favorites" if button.get_active() else "Add to favorites")
+        button.get_child().set_from_icon_name("starred-symbolic" if button.get_active() else "non-starred-symbolic")\n        button.set_tooltip_text("Remove from favorites" if button.get_active() else "Add to favorites")
         if self.section == "favorites" and not button.get_active():
             GLib.idle_add(self._render_tracks)
 
@@ -344,7 +344,7 @@ class MusicWindow(Adw.ApplicationWindow):
         if error:
             self.status.set_text(f"Could not scan folder: {error}")
         else:
-            self.status.set_text(f"Library updated · {added} files indexed · {missing} missing files removed from the index.")
+            self.status.set_text(f"Library updated · {added} files indexed. Your original music files were not changed.")
         self._render_tracks()
         return GLib.SOURCE_REMOVE
 
@@ -436,7 +436,7 @@ class MusicWindow(Adw.ApplicationWindow):
 
 class MusicApp(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        super().__init__(application_id=APP_ID)
 
     def do_activate(self):
         Gst.init(None)
