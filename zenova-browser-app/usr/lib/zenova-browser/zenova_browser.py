@@ -16,14 +16,14 @@ DATA_DIR = Path.home() / ".local/share/zenova-browser"
 def normalise_address(value: str) -> str:
     value = value.strip()
     if not value:
-        return "https://duckduckgo.com/"
+        return "https://www.google.com/"
     if re.match(r"^[a-zA-Z][a-zA-Z0-9+.-]*://", value):
         parsed = urlparse(value)
         if parsed.scheme.lower() in {"http", "https"} and parsed.netloc:
             return value
-        return "https://duckduckgo.com/?q=" + quote(value)
+        return "https://www.google.com/search?q=" + quote(value)
     if " " in value or "." not in value:
-        return "https://duckduckgo.com/?q=" + quote(value)
+        return "https://www.google.com/search?q=" + quote(value)
     return "https://" + value
 
 def read_json(name: str, fallback):
@@ -76,7 +76,7 @@ class BrowserWindow(Adw.ApplicationWindow):
         self.back.connect("clicked", lambda *_: self.active_view() and self.active_view().go_back())
         self.forward.connect("clicked", lambda *_: self.active_view() and self.active_view().go_forward())
         self.reload.connect("clicked", lambda *_: self.active_view() and self.active_view().reload())
-        self.home.connect("clicked", lambda *_: self.navigate("https://duckduckgo.com/"))
+        self.home.connect("clicked", lambda *_: self.navigate("https://www.google.com/"))
         self.address.connect("activate", lambda entry: self.navigate(normalise_address(entry.get_text())))
         self.bookmark.connect("clicked", self.add_bookmark)
         self.bookmarks_button.connect("clicked", lambda *_: self.show_saved(self.bookmarks, "Bookmarks"))
@@ -89,7 +89,7 @@ class BrowserWindow(Adw.ApplicationWindow):
         page = self.tabs.get_nth_page(self.tabs.get_current_page())
         return page if page else None
 
-    def new_tab(self, uri="https://duckduckgo.com/", private=None):
+    def new_tab(self, uri="https://www.google.com/", private=None):
         private = self.private if private is None else private
         context = WebKit.WebContext.new_ephemeral() if private else WebKit.WebContext.get_default()
         view = WebKit.WebView.new_with_context(context)
