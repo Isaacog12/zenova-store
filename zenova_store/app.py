@@ -755,7 +755,12 @@ class StoreWindow(Adw.ApplicationWindow):
     def _install_worker(self, app: App, path: str, plan: str) -> None:
         try:
             output = execute_install(path, plan)
-            GLib.idle_add(self._transaction_finished, True, f"{app.name} installed successfully.\n{output}")
+            message = (
+                "Zenova Store updated successfully. Close and reopen the Store to use the new version."
+                if app.package == "zenova-store"
+                else f"{app.name} installed successfully."
+            )
+            GLib.idle_add(self._transaction_finished, True, f"{message}\n{output}")
         except Exception as exc:
             GLib.idle_add(self._transaction_finished, False, str(exc))
         finally:
