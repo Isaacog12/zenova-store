@@ -42,6 +42,7 @@ class StoreWindow(Adw.ApplicationWindow):
         self._icon_load_started: set[int] = set()
         self._active_category = ""
         self._transaction_busy = False
+        self._catalogue_loading = False
         self._notice = ""
         self._updates: set[str] = set()
         self._previous_page = "discover"
@@ -126,6 +127,8 @@ class StoreWindow(Adw.ApplicationWindow):
         self.stack.add_named(self.detail_scroller, "detail")
 
         self._refresh_catalogue()
+        # Keep the catalogue current without showing refresh activity in the UI.
+        GLib.timeout_add_seconds(300, self._background_catalogue_refresh)
         self.nav_buttons["Discover"].set_active(True)
 
     @staticmethod
@@ -349,18 +352,31 @@ class StoreWindow(Adw.ApplicationWindow):
         self._previous_page = name
         self._go_back()
 
-    def _refresh_catalogue(self) -> None:
-        self.catalogue_status.set_text("Loading…")
-        self.catalogue_status.get_parent().set_visible(True)
-        self.catalogue_spinner.start()
-        self.retry_button.set_visible(False)
-        threading.Thread(target=self._load_catalogue_worker, daemon=True).start()
+    def _refresh_catalogue(self, show_status: bool = True) -> None:
+        if self._catalogue_loading:
+            return
+        self._catalogue_loading = True
+        if show_status:
+            self.catalogue_status.set_text("Loading…")
+            self.catalogue_status.get_parent().set_visible(True)
+            self.catalogue_spinner.start()
+            self.retry_button.set_visible(False)
+        threading.Thread(
+            target=self._load_catalogue_worker, args=(show_status,), daemon=True
+        ).start()
+
+    def _background_catalogue_refresh(self) -> bool:
+        # Refresh every five minutes; never interrupt an install/remove operation
+        # or display a spinner/status message for this automatic refresh.
+        if not self._catalogue_loading and not self._transaction_busy:
+            self._refresh_catalogue(show_status=False)
+        return GLib.SOURCE_CONTINUE
 
     @staticmethod
     def _is_zenova_app(app: App) -> bool:
         return app.package.startswith("zenova-") or app.app_id.startswith("name.zenova.")
 
-    def _load_catalogue_worker(self) -> None:
+    def _load_catalogue_worker(self, show_status: bool = True) -> None:
         try:
             apps, error = load_catalogue()
             installed = {
@@ -374,18 +390,28 @@ class StoreWindow(Adw.ApplicationWindow):
             }
         except Exception as exc:
             apps, installed, error = [], set(), str(exc)
-        GLib.idle_add(self._catalogue_loaded, apps, installed, error)
+        GLib.idle_add(
+            self._catalogue_loaded, apps, installed, error, show_status
+        )
 
-    def _catalogue_loaded(self, apps: list[App], installed: set[str], error: str = ""):
+    def _catalogue_loaded(
+        self, apps: list[App], installed: set[str], error: str = "",
+        show_status: bool = True,
+    ):
+        self._catalogue_loading = False
+        # A failed silent refresh must not replace a working cached catalogue.
+        if error and not show_status:
+            return GLib.SOURCE_REMOVE
         self._apps = apps
         self._installed_packages = installed
         self._catalogue_error = error
-        self.catalogue_spinner.stop()
-        self.retry_button.set_visible(bool(error))
-        message = "Can’t connect to the Store." if error else self._notice
-        self._notice = ""
-        self.catalogue_status.set_text(message)
-        self.catalogue_status.get_parent().set_visible(bool(message))
+        if show_status:
+            self.catalogue_spinner.stop()
+            self.retry_button.set_visible(bool(error))
+            message = "Can’t connect to the Store." if error else self._notice
+            self._notice = ""
+            self.catalogue_status.set_text(message)
+            self.catalogue_status.get_parent().set_visible(bool(message))
         self.update_badge.set_text(str(len(self._updates)))
         self.update_badge.set_visible(bool(self._updates))
         self._populate_updates()
