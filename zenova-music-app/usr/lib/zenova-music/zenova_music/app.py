@@ -247,7 +247,8 @@ class MusicWindow(Adw.ApplicationWindow):
             content.append(labels)
             duration = Gtk.Label(label=self._format_time(track["duration"]), css_classes=["caption", "music-muted"])
             content.append(duration)
-            favorite = Gtk.ToggleButton()\n            favorite.set_child(Gtk.Image.new_from_icon_name("starred-symbolic" if track["favorite"] else "non-starred-symbolic"))
+            favorite = Gtk.ToggleButton()
+            favorite.set_child(Gtk.Image.new_from_icon_name("starred-symbolic" if track["favorite"] else "non-starred-symbolic"))
             favorite.set_active(bool(track["favorite"]))
             favorite.add_css_class("flat")
             favorite.set_tooltip_text("Remove from favorites" if track["favorite"] else "Add to favorites")
@@ -263,7 +264,8 @@ class MusicWindow(Adw.ApplicationWindow):
 
     def _favorite_toggled(self, button, track):
         self.library.set_favorite(track["id"], button.get_active())
-        button.get_child().set_from_icon_name("starred-symbolic" if button.get_active() else "non-starred-symbolic")\n        button.set_tooltip_text("Remove from favorites" if button.get_active() else "Add to favorites")
+        button.get_child().set_from_icon_name("starred-symbolic" if button.get_active() else "non-starred-symbolic")
+        button.set_tooltip_text("Remove from favorites" if button.get_active() else "Add to favorites")
         if self.section == "favorites" and not button.get_active():
             GLib.idle_add(self._render_tracks)
 
@@ -284,7 +286,7 @@ class MusicWindow(Adw.ApplicationWindow):
             try:
                 self.library.create_playlist(entry.get_text())
                 self._refresh_playlists()
-            except (ValueError, Exception) as exc:
+            except Exception as exc:
                 self.status.set_text(f"Could not create playlist: {exc}")
         dialog.destroy()
 
@@ -334,8 +336,7 @@ class MusicWindow(Adw.ApplicationWindow):
         def worker():
             try:
                 added = self.library.scan(folder)
-                missing = self.library.remove_missing()
-                GLib.idle_add(self._scan_complete, added, missing, None)
+                GLib.idle_add(self._scan_complete, added, 0, None)
             except Exception as exc:
                 GLib.idle_add(self._scan_complete, 0, 0, str(exc))
         threading.Thread(target=worker, daemon=True).start()
