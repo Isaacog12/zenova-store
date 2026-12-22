@@ -13,7 +13,6 @@ on:
       - "data/icons/**"
       - "tools/build_feed.py"
       - ".github/workflows/ci.yml"
-      - "tools/build_feed.py"
       - "tools/capture_music_screenshot.py"
       - "store-assets/**"
       - ".github/workflows/publish-test-app.yml"
