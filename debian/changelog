@@ -1,17 +1,26 @@
 zenova-store (0.2.0) unstable; urgency=medium
 
-  * Compact app rows, new Discover page, app details with description and screenshots.
-  * Read the app feed from the Tifebot CI repository.
+  * App details with description and screenshots; verified app icons in the feed.
+  * Compact app rows and a new Discover page.
+  * Fix the app list not loading, and the app feed publishing workflow.
 
- -- Zenova OS <packages@zenova.invalid>  Tue, 22 Dec 2026 07:07:15 +0000
+ -- Zenova OS <packages@zenova.invalid>  Tue, 22 Dec 2026 07:11:16 +0000
+
+zenova-store (0.1.9) unstable; urgency=medium
+
+  * Keep already-installed catalogue apps visible in Discover and Categories.
+  * Show installed entries with their existing Open action instead of hiding them.
+  * Add regression coverage for installed catalogue entries.
+
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 22:30:00 +0100
 
 zenova-store (0.1.8) unstable; urgency=medium
 
-  * Match the Store launcher desktop ID to its GTK application ID.
-  * Add verified app icon assets, caching, and compact Discover rows.
-  * Standardize app desktop identities and refresh the icon cache.
+  * Report online catalogue failures instead of silently showing an empty Discover page.
+  * Add a retry action and preserve local catalogue results when the feed is unavailable.
+  * Add regression tests for online feed failure and local catalogue fallback.
 
- -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 20:00:00 +0000
+ -- Zenova OS <packages@zenova.invalid>  Mon, 21 Dec 2026 20:45:00 +0100
 
 zenova-store (0.1.7) unstable; urgency=medium
 
