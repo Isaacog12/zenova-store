@@ -227,35 +227,65 @@ def load_online_apps(timeout: int = 8) -> list[App]:
 
 
 def load_catalogue() -> tuple[list[App], str]:
-    """Merge local AppStream with the online feed and return any feed error."""
-    local = {app.app_id: app for app in iter_catalogue()}
+    """Merge local AppStream with Tifebot's verified feed without duplicate apps."""
+    catalogue: list[App] = []
     error = ""
+
+    # Keep local AppStream entries, but collapse duplicates by either stable app ID
+    # or package name. Case differences must not create a second Store card.
+    for app in iter_catalogue():
+        app_id_key = app.app_id.casefold().strip()
+        package_key = app.package.casefold().strip()
+        if any(
+            existing.app_id.casefold().strip() == app_id_key
+            or (package_key and existing.package.casefold().strip() == package_key)
+            for existing in catalogue
+        ):
+            continue
+        catalogue.append(app)
+
     try:
+        # ONLINE_RELEASE_API points only to Tifebot/zenova-store.
         online = load_online_apps()
     except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
         online = []
         error = str(exc)
+
     for app in online:
-        if app.app_id in local:
-            existing = local[app.app_id]
-            local[app.app_id] = App(
-                app_id=existing.app_id,
-                name=existing.name,
-                summary=existing.summary,
-                package=existing.package or app.package,
-                icon=app.icon or existing.icon,
-                categories=existing.categories or app.categories,
-                version=app.version,
-                download_url=app.download_url,
-                sha256=app.sha256,
-                icon_asset_url=app.icon_asset_url,
-                icon_sha256=app.icon_sha256,
-                description=app.description,
-                screenshots=app.screenshots,
-            )
-        else:
-            local[app.app_id] = app
-    return sorted(local.values(), key=lambda app: app.name.casefold()), error
+        app_id_key = app.app_id.casefold().strip()
+        package_key = app.package.casefold().strip()
+        matches = [
+            index for index, existing in enumerate(catalogue)
+            if existing.app_id.casefold().strip() == app_id_key
+            or (package_key and existing.package.casefold().strip() == package_key)
+        ]
+        if not matches:
+            catalogue.append(app)
+            continue
+
+        # Prefer the verified Tifebot feed metadata/download while retaining
+        # the local app's display identity when it represents the same package.
+        index = matches[0]
+        existing = catalogue[index]
+        catalogue[index] = App(
+            app_id=existing.app_id,
+            name=existing.name,
+            summary=existing.summary,
+            package=existing.package or app.package,
+            icon=app.icon or existing.icon,
+            categories=existing.categories or app.categories,
+            version=app.version,
+            download_url=app.download_url,
+            sha256=app.sha256,
+            icon_asset_url=app.icon_asset_url,
+            icon_sha256=app.icon_sha256,
+            description=app.description,
+            screenshots=app.screenshots,
+        )
+        for duplicate_index in reversed(matches[1:]):
+            catalogue.pop(duplicate_index)
+
+    return sorted(catalogue, key=lambda app: app.name.casefold()), error
 
 
 def filter_apps(
