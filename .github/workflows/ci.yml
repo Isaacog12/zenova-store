@@ -38,14 +38,14 @@ jobs:
       - name: Run catalogue, feed and icon regression tests
         run: python3 -m unittest discover -s tests -v
 
-      - name: Validate app metadata and build app feed packages
-        run: python3 tools/build_feed.py
-
       - name: Build Debian package
         run: |
           dpkg-buildpackage -us -uc -b
           mkdir -p dist
           cp ../zenova-store_*.deb dist/
+
+      - name: Validate app metadata and build app feed packages
+        run: python3 tools/build_feed.py
 
       - name: Inspect Debian package
         run: |
