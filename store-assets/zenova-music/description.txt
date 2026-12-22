@@ -1,0 +1,1 @@
+A beautiful native music player for your Zenova desktop. Scan and browse your personal music collection, search tracks, organise playlists, save favourites and control playback with a persistent now-playing bar. Your audio library stays on your device.
