@@ -8,6 +8,7 @@ on:
       - "test-app/**"
       - "*-app/**"
       - "tools/build_feed.py"
+      - "tools/capture_music_screenshot.py"
       - "store-assets/**"
       - ".github/workflows/publish-test-app.yml"
   workflow_dispatch:
