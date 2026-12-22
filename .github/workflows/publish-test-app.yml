@@ -7,6 +7,12 @@ on:
     paths:
       - "test-app/**"
       - "*-app/**"
+      - "zenova_store/**"
+      - "pyproject.toml"
+      - "debian/**"
+      - "data/icons/**"
+      - "tools/build_feed.py"
+      - ".github/workflows/ci.yml"
       - "tools/build_feed.py"
       - "tools/capture_music_screenshot.py"
       - "store-assets/**"
@@ -46,7 +52,14 @@ jobs:
       - name: Capture real Zenova Music application screenshot
         run: python3 tools/capture_music_screenshot.py
 
-      - name: Build application packages and feed
+      - name: Build Zenova Store package
+        run: |
+          set -euo pipefail
+          dpkg-buildpackage -us -uc -b
+          mkdir -p dist
+          cp ../zenova-store_*.deb dist/
+
+      - name: Build application packages and signed feed
         run: |
           set -euo pipefail
           python3 tools/build_feed.py
