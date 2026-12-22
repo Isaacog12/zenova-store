@@ -1,0 +1,45 @@
+name: Sync Isaacog12 main to Tifebot
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sync-tifebot-main
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Isaacog12 source of truth
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Verify Tifebot token and synchronize main
+        env:
+          TIFEBOT_SYNC_TOKEN: ${{ secrets.TIFEBOT_SYNC_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${TIFEBOT_SYNC_TOKEN}" ]]; then
+            echo "::error::Missing repository secret TIFEBOT_SYNC_TOKEN. Add a token with Contents: Read and write access to Tifebot/zenova-store."
+            exit 1
+          fi
+
+          git remote add tifebot "https://x-access-token:${TIFEBOT_SYNC_TOKEN}@github.com/Tifebot/zenova-store.git"
+          remote_sha="$(git ls-remote tifebot refs/heads/main | awk '{print $1}')"
+          if [[ -z "${remote_sha}" ]]; then
+            echo "::error::Could not read Tifebot/main."
+            exit 1
+          fi
+
+          # Isaacog12 is authoritative. The explicit lease prevents overwriting
+          # Tifebot/main if it changes after the remote SHA was read.
+          git push --force-with-lease="refs/heads/main:${remote_sha}" tifebot HEAD:refs/heads/main
