@@ -437,7 +437,7 @@ class MusicWindow(Adw.ApplicationWindow):
 
 class MusicApp(Adw.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID)
+        super().__init__(application_id="name.zenova.Music")
 
     def do_activate(self):
         Gst.init(None)
