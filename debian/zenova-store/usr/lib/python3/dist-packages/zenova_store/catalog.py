@@ -37,9 +37,11 @@ CATALOG_GLOBS = (
     "/usr/share/metainfo/*.metainfo.xml",
     "/usr/share/appdata/*.appdata.xml",
 )
-ONLINE_RELEASE_API = (
-    "https://api.github.com/repos/Tifebot/zenova-store/releases/"
-    "tags/zenova-store-apps-test"
+# Direct release downloads: unlike api.github.com, these are not capped at
+# 60 anonymous requests an hour per IP address.
+RELEASE_BASE = (
+    "https://github.com/Tifebot/zenova-store/releases/"
+    "download/zenova-store-apps-test/"
 )
 USER_AGENT = "Zenova-Store/0.2.0"
 _SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
@@ -111,34 +113,23 @@ def _sha256_asset(asset: dict | None, checksums: dict[str, str], name: str) -> s
 def load_online_apps(timeout: int = 8) -> list[App]:
     """Load app packages and icons only when their release SHA-256 is verifiable."""
     request = urllib.request.Request(
-        ONLINE_RELEASE_API,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"},
+        RELEASE_BASE + "SHA256SUMS", headers={"User-Agent": USER_AGENT}
     )
     with urllib.request.urlopen(request, timeout=timeout) as response:
-        release_payload = response.read(1024 * 1024 + 1)
-    if len(release_payload) > 1024 * 1024:
-        raise ValueError("The Zenova release metadata exceeds the size limit.")
-    release = json.loads(release_payload)
-    if release.get("draft") or not release.get("prerelease"):
-        raise ValueError("The Zenova app feed is not a prerelease.")
-    assets = {
-        item.get("name"): item for item in release.get("assets", [])
-        if isinstance(item, dict) and isinstance(item.get("name"), str)
-    }
-    checksum_asset = assets.get("SHA256SUMS")
+        checksum_payload = response.read(64 * 1024 + 1)
+    if len(checksum_payload) > 64 * 1024:
+        raise ValueError("The Zenova checksum list exceeds the size limit.")
     checksums: dict[str, str] = {}
-    if checksum_asset and checksum_asset.get("browser_download_url"):
-        request = urllib.request.Request(
-            checksum_asset["browser_download_url"], headers={"User-Agent": USER_AGENT}
-        )
-        with urllib.request.urlopen(request, timeout=timeout) as response:
-            checksum_payload = response.read(64 * 1024 + 1)
-        if len(checksum_payload) > 64 * 1024:
-            raise ValueError("The Zenova checksum list exceeds the size limit.")
-        for line in checksum_payload.decode("utf-8").splitlines():
-            parts = line.split()
-            if len(parts) == 2 and _SHA256_RE.fullmatch(parts[0].lower()):
-                checksums[parts[1].lstrip("*")] = parts[0].lower()
+    for line in checksum_payload.decode("utf-8").splitlines():
+        parts = line.split()
+        if len(parts) != 2 or not _SHA256_RE.fullmatch(parts[0].lower()):
+            continue
+        name = parts[1].lstrip("*")
+        if Path(name).name == name:
+            checksums[name] = parts[0].lower()
+    assets = {
+        name: {"browser_download_url": RELEASE_BASE + name} for name in checksums
+    }
 
     catalogue_asset = assets.get("catalog.json")
     if not catalogue_asset or not catalogue_asset.get("browser_download_url"):
@@ -245,7 +236,7 @@ def load_catalogue() -> tuple[list[App], str]:
         catalogue.append(app)
 
     try:
-        # ONLINE_RELEASE_API points only to Tifebot/zenova-store.
+        # RELEASE_BASE points only to Tifebot/zenova-store.
         online = load_online_apps()
     except (OSError, ValueError, json.JSONDecodeError, TimeoutError) as exc:
         online = []
