@@ -96,6 +96,49 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual([app.app_id for app in apps], ["name.zenova.Remote"])
         self.assertEqual(error, "")
 
+    def test_load_catalogue_deduplicates_local_and_online_by_case_insensitive_id(self) -> None:
+        local_app = App(
+            app_id="Name.Zenova.Notes",
+            name="Zenova Notes",
+            summary="Installed locally",
+            package="zenova-notes",
+        )
+        online_app = App(
+            app_id="name.zenova.notes",
+            name="Zenova Notes Online",
+            summary="Available from Tifebot",
+            package="ZENOVA-NOTES",
+            version="1.0.0",
+            download_url="https://example.invalid/notes.deb",
+            sha256="b" * 64,
+        )
+        with patch("zenova_store.catalog.iter_catalogue", return_value=[local_app]), \
+             patch("zenova_store.catalog.load_online_apps", return_value=[online_app]):
+            apps, error = load_catalogue()
+        self.assertEqual(len(apps), 1)
+        self.assertEqual(apps[0].download_url, online_app.download_url)
+        self.assertEqual(error, "")
+
+    def test_load_catalogue_deduplicates_local_entries_by_package(self) -> None:
+        first = App(
+            app_id="name.zenova.Notes",
+            name="Zenova Notes",
+            summary="First local entry",
+            package="zenova-notes",
+        )
+        duplicate = App(
+            app_id="org.zenova.notes",
+            name="Notes",
+            summary="Duplicate local entry",
+            package="ZENOVA-NOTES",
+        )
+        with patch("zenova_store.catalog.iter_catalogue", return_value=[first, duplicate]), \
+             patch("zenova_store.catalog.load_online_apps", return_value=[]):
+            apps, error = load_catalogue()
+        self.assertEqual(len(apps), 1)
+        self.assertEqual(apps[0].app_id, first.app_id)
+        self.assertEqual(error, "")
+
 
 if __name__ == "__main__":
     unittest.main()
