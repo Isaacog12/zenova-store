@@ -1,0 +1,1 @@
+Checks for broken or half-installed packages and repairs them after showing what will change. Also copies your documents, pictures and other personal folders to a USB drive. It does not repair startup problems.

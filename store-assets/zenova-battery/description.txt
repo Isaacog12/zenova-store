@@ -1,0 +1,1 @@
+Shows your battery level, its health compared with new, and which apps use the most processor time. Switch between power saver and balanced modes when you need the battery to last.

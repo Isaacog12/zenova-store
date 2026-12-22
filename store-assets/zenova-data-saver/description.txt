@@ -1,0 +1,1 @@
+Keeps track of how much mobile data this laptop uses each day and each month. Set a monthly limit and get a warning at 80% and 100%. Works in the background and keeps all data on your laptop.

@@ -35,7 +35,7 @@ def health(directory):
 
 def report():
     lines = []
-    for d in sorted(Path("/sys/class/power_supply").glob("*")):
+    for d in sorted(Path(os.environ.get("ZENOVA_POWER_SUPPLY_DIR", "/sys/class/power_supply")).glob("*")):
         if read(d / "type") == "Battery":
             h = health(d)
             lines.append(f"{d.name}: {read(d / 'capacity')}% ({read(d / 'status')}). Health: {str(h) + '%' if h else 'not reported'}")
@@ -58,4 +58,4 @@ def build(Gtk, GLib, win, body):
     body.append(status)
 
 def main():
-    return window("name.zenova.Battery", "Battery & Power", build)
+    return window("name.zenova.Battery", "Battery and Power", build)

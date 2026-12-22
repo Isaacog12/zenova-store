@@ -27,6 +27,8 @@ class App:
     sha256: str = ""
     icon_asset_url: str = ""
     icon_sha256: str = ""
+    description: str = ""
+    screenshots: tuple[tuple[str, str], ...] = ()
 
 
 CATALOG_GLOBS = (
@@ -36,7 +38,7 @@ CATALOG_GLOBS = (
     "/usr/share/appdata/*.appdata.xml",
 )
 ONLINE_RELEASE_API = (
-    "https://api.github.com/repos/Isaacog12/zenova-store/releases/"
+    "https://api.github.com/repos/Tifebot/zenova-store/releases/"
     "tags/zenova-store-apps-test"
 )
 USER_AGENT = "Zenova-Store/0.2.0"
@@ -193,6 +195,18 @@ def load_online_apps(timeout: int = 8) -> list[App]:
             icon_url = ""
             icon_digest = ""
 
+        shots = []
+        for shot in item.get("screenshots", [])[:4]:
+            if not isinstance(shot, dict):
+                continue
+            shot_name, shot_digest = str(shot.get("asset", "")), str(shot.get("sha256", "")).lower()
+            shot_asset = assets.get(shot_name)
+            shot_url = shot_asset.get("browser_download_url", "") if shot_asset else ""
+            if (Path(shot_name).name == shot_name and shot_name.endswith(".png") and shot_url
+                    and _SHA256_RE.fullmatch(shot_digest)
+                    and _sha256_asset(shot_asset, checksums, shot_name) == shot_digest):
+                shots.append((shot_url, shot_digest))
+
         result.append(App(
             app_id=app_id,
             name=name,
@@ -206,6 +220,8 @@ def load_online_apps(timeout: int = 8) -> list[App]:
             sha256=package_digest,
             icon_asset_url=icon_url,
             icon_sha256=icon_digest,
+            description=str(item.get("description", ""))[:1200],
+            screenshots=tuple(shots),
         ))
     return result
 
@@ -234,6 +250,8 @@ def load_catalogue() -> tuple[list[App], str]:
                 sha256=app.sha256,
                 icon_asset_url=app.icon_asset_url,
                 icon_sha256=app.icon_sha256,
+                description=app.description,
+                screenshots=app.screenshots,
             )
         else:
             local[app.app_id] = app
@@ -300,3 +318,34 @@ def cache_app_icon(app: App, timeout: int = 8) -> Path | None:
         temp_path = Path(temporary.name)
     temp_path.replace(destination)
     return destination
+
+
+def cache_app_screenshots(app: App, timeout: int = 10) -> list[Path]:
+    """Download an app's screenshots to the cache only after their SHA-256 matches."""
+    if not _APP_ID_RE.fullmatch(app.app_id):
+        return []
+    cache_root = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache"))
+    cache_dir = cache_root / "zenova-store" / "screenshots"
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    paths: list[Path] = []
+    for url, digest in app.screenshots:
+        destination = cache_dir / f"{digest}.png"
+        try:
+            if destination.is_file() and hashlib.sha256(destination.read_bytes()).hexdigest() == digest:
+                paths.append(destination)
+                continue
+            request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                payload = response.read(2 * 1024 * 1024 + 1)
+            if (len(payload) > 2 * 1024 * 1024 or hashlib.sha256(payload).hexdigest() != digest
+                    or not payload.startswith(b"\x89PNG\r\n\x1a\n")):
+                continue
+            with tempfile.NamedTemporaryFile(dir=cache_dir, prefix=".shot-", suffix=".tmp",
+                                             delete=False) as temporary:
+                temporary.write(payload)
+                temp_path = Path(temporary.name)
+            temp_path.replace(destination)
+            paths.append(destination)
+        except (OSError, ValueError):
+            continue
+    return paths

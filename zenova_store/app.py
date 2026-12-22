@@ -12,7 +12,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk, Pango
 
-from .catalog import App, cache_app_icon, load_catalogue
+from .catalog import App, cache_app_icon, cache_app_screenshots, load_catalogue
 from .transactions import (
     execute_install, execute_remove, package_installed,
     prepare_install, prepare_remove,
@@ -372,10 +372,10 @@ class StoreWindow(Adw.ApplicationWindow):
         self._installed_packages = installed
         self._catalogue_error = error
         self.catalogue_spinner.stop()
-        self.retry_button.set_visible(bool(error) or available == 0)
         available = sum(
             1 for app in apps if app.download_url and app.package not in installed
         )
+        self.retry_button.set_visible(bool(error) or available == 0)
         if error:
             self.catalogue_status.set_text(
                 "Offline or app feed unavailable — showing locally available information. Retry to refresh."
@@ -479,6 +479,9 @@ class StoreWindow(Adw.ApplicationWindow):
         else:
             action.connect("clicked", self._start_app_action, app)
         row.append(action)
+        click = Gtk.GestureClick()
+        click.connect("released", lambda *_: self._show_details(None, app))
+        row.add_controller(click)
         return row
 
     def _load_visible_icons(self, flow: Gtk.FlowBox) -> bool:
@@ -732,16 +735,25 @@ class StoreWindow(Adw.ApplicationWindow):
         dialog = Adw.MessageDialog(
             transient_for=self,
             heading=app.name,
-            body=app.summary or "No description is available in the AppStream catalogue.",
+            body=app.description or app.summary or "No description is available.",
         )
         details = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
         details.set_margin_top(8)
-        app_icon = Gtk.Image.new_from_icon_name(
-            app.icon if app.icon and "/" not in app.icon else "application-x-executable"
-        )
+        app_icon = Gtk.Image.new_from_icon_name("application-x-executable")
         app_icon.set_pixel_size(64)
         app_icon.set_halign(Gtk.Align.START)
         details.append(app_icon)
+        threading.Thread(target=self._load_icon_worker, args=(app_icon, app), daemon=True).start()
+        if app.screenshots:
+            picture = Gtk.Picture(content_fit=Gtk.ContentFit.CONTAIN, height_request=260, width_request=440)
+            picture.set_visible(False)
+            details.append(picture)
+
+            def load_screenshot() -> None:
+                paths = cache_app_screenshots(app)
+                if paths:
+                    GLib.idle_add(lambda: (picture.set_filename(str(paths[0])), picture.set_visible(True), False)[-1])
+            threading.Thread(target=load_screenshot, daemon=True).start()
 
         metadata = (
             ("Application ID", app.app_id),

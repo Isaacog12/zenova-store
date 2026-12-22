@@ -98,6 +98,28 @@ def validate_app(root: Path) -> tuple[dict[str, str], dict[str, str], Path, str]
     return control, entry, icon_path, app_id
 
 
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
+
+
+def read_store_assets(package: str) -> tuple[str, list[Path]]:
+    """Return the Store description and PNG screenshots for a package, failing closed."""
+    folder = Path("store-assets") / package
+    text_path = folder / "description.txt"
+    if not text_path.is_file():
+        raise ValueError(f"{package}: missing store-assets/{package}/description.txt")
+    description = " ".join(text_path.read_text(encoding="utf-8").split())
+    if not 40 <= len(description) <= 600:
+        raise ValueError(f"{package}: description must be 40 to 600 characters")
+    shots = sorted((folder / "screenshots").glob("*.png"))
+    if not shots:
+        raise ValueError(f"{package}: add at least one PNG screenshot in store-assets/{package}/screenshots")
+    for shot in shots[:4]:
+        data = shot.read_bytes()
+        if not data.startswith(PNG_MAGIC) or len(data) > 1_500_000:
+            raise ValueError(f"{shot}: must be a PNG under 1.5 MB")
+    return description, shots[:4]
+
+
 def build_feed() -> list[dict]:
     dist = Path("dist")
     dist.mkdir(exist_ok=True)
@@ -118,6 +140,12 @@ def build_feed() -> list[dict]:
             ["dpkg-deb", "--build", "--root-owner-group", str(root), str(dist / asset)],
             check=True,
         )
+        description, shots = read_store_assets(control["Package"])
+        screenshot_entries = []
+        for number, shot in enumerate(shots, 1):
+            shot_asset = f"{app_id}-screenshot-{number}.png"
+            shutil.copyfile(shot, dist / shot_asset)
+            screenshot_entries.append({"asset": shot_asset, "sha256": hashlib.sha256(shot.read_bytes()).hexdigest()})
         icon_asset = f"{app_id}.svg"
         icon_destination = dist / icon_asset
         icon_destination.parent.mkdir(parents=True, exist_ok=True)
@@ -134,6 +162,8 @@ def build_feed() -> list[dict]:
             "asset": asset,
             "icon_asset": icon_asset,
             "icon_sha256": icon_sha256,
+            "description": description,
+            "screenshots": screenshot_entries,
         })
 
     catalogue = {"schema": 2, "apps": apps}
