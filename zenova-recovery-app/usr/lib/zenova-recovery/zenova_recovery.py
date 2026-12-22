@@ -13,6 +13,7 @@ def window(app_id, title, build):
         scroll = Gtk.ScrolledWindow(vexpand=True); scroll.set_child(body); box.append(scroll)
         win.set_content(box); build(Gtk, GLib, win, body); win.present()
     app = Adw.Application(application_id=app_id)
+    mac_style(app)
     app.connect("activate", activate)
     return app.run(None)
 
@@ -69,6 +70,29 @@ def build(Gtk, GLib, win, body):
     buttons.append(button(Gtk, body, "Repair packages", lambda: run(repair)))
     buttons.append(button(Gtk, body, "Copy my files to a drive", choose))
     body.append(status)
+
+def mac_style(app):
+    def load(_app):
+        from gi.repository import Gdk, Gtk
+        display = Gdk.Display.get_default()
+        Gtk.Settings.get_for_display(display).set_property("gtk-decoration-layout", "close,minimize,maximize:")
+        css = Gtk.CssProvider()
+        css.load_from_data(b"""
+headerbar { min-height: 46px; box-shadow: none; background: mix(@window_bg_color, @window_fg_color, 0.05); border-bottom: 1px solid alpha(@window_fg_color, 0.12); }
+windowcontrols > button { min-width: 12px; min-height: 12px; padding: 0; margin: 0 1px; }
+windowcontrols > button > image { min-width: 12px; min-height: 12px; padding: 0; border-radius: 6px; color: transparent; -gtk-icon-size: 8px; }
+windowcontrols > button.close > image { background: #ff5f57; }
+windowcontrols > button.minimize > image { background: #febc2e; }
+windowcontrols > button.maximize > image { background: #28c840; }
+windowcontrols:hover > button > image { color: rgba(0,0,0,0.6); }
+window { font-family: Inter, sans-serif; }
+button:not(.circular) { border-radius: 7px; }
+entry { border-radius: 8px; }
+button.suggested-action { background: #007aff; color: white; }
+list, .boxed-list { border-radius: 10px; }
+""")
+        Gtk.StyleContext.add_provider_for_display(display, css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+    app.connect("startup", load)
 
 def main():
     return window("name.zenova.Recovery", "Recovery", build)
