@@ -1,0 +1,6 @@
+./zenova_store
+./debian/name.zenova.Store.desktop
+./data/style.css
+./data/icons/hicolor/scalable/apps/name.zenova.Store.svg
+./data/icons/zenova-care.svg
+./data/icons/zenova-wallpapers.svg

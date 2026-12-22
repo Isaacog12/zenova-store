@@ -1,0 +1,11 @@
+Package: zenova-store
+Version: 0.2.1
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Installed-Size: 100
+Depends: python3:any, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, librsvg2-common, libgtk-3-bin
+Section: gnome
+Priority: optional
+Description: Zenova desktop application store
+ Discover applications from the system AppStream catalogue and the Zenova online feed.
+ Review and install verified packages with protected APT transactions.
