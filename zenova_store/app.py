@@ -279,11 +279,41 @@ class StoreWindow(Adw.ApplicationWindow):
         self.category_grid.set_max_children_per_line(3)
         self.category_grid.set_row_spacing(12)
         self.category_grid.set_column_spacing(12)
-        scroller = Gtk.ScrolledWindow()
-        scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        scroller.set_vexpand(True)
-        scroller.set_child(self.category_grid)
-        page.append(scroller)
+        category_scroller = Gtk.ScrolledWindow()
+        category_scroller.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        category_scroller.set_max_content_height(230)
+        category_scroller.set_propagate_natural_height(True)
+        category_scroller.set_child(self.category_grid)
+        page.append(category_scroller)
+
+        self.category_results_heading = Gtk.Label(
+            label="Choose a category to browse its apps", xalign=0
+        )
+        self.category_results_heading.add_css_class("title-2")
+        page.append(self.category_results_heading)
+        self.category_results = Gtk.FlowBox()
+        self.category_results.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.category_results.set_homogeneous(True)
+        self.category_results.set_min_children_per_line(2)
+        self.category_results.set_max_children_per_line(3)
+        self.category_results.set_row_spacing(10)
+        self.category_results.set_column_spacing(10)
+        self.category_results_scroller = Gtk.ScrolledWindow()
+        self.category_results_scroller.set_policy(
+            Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC
+        )
+        self.category_results_scroller.set_vexpand(True)
+        category_clamp = Adw.Clamp()
+        category_clamp.set_maximum_size(1140)
+        category_clamp.set_child(self.category_results)
+        self.category_results_scroller.set_child(category_clamp)
+        self.category_results_scroller.get_vadjustment().connect(
+            "value-changed",
+            lambda *_: GLib.idle_add(
+                self._load_visible_icons, self.category_results
+            ),
+        )
+        page.append(self.category_results_scroller)
         self.stack.add_named(page, "categories")
 
     def _build_installed_page(self) -> None:
@@ -341,6 +371,10 @@ class StoreWindow(Adw.ApplicationWindow):
                 other.remove_css_class("store-nav-active")
         self.stack.set_visible_child_name(page.lower())
         button.add_css_class("store-nav-active")
+        if page == "Discover":
+            # Discover always means the full, unfiltered catalogue.
+            self._active_category = ""
+            self._populate_apps(self.search_entry.get_text())
 
     def _search_changed(self, entry: Gtk.SearchEntry) -> None:
         self._active_category = ""
@@ -384,8 +418,10 @@ class StoreWindow(Adw.ApplicationWindow):
             self.catalogue_status.set_text(f"{available} apps available to get")
         self._populate_apps(self.search_entry.get_text())
         self._populate_categories()
+        self._populate_category_apps(self._active_category)
         self._populate_installed()
         GLib.idle_add(self._load_visible_icons, self.results)
+        GLib.idle_add(self._load_visible_icons, self.category_results)
         GLib.idle_add(self._load_visible_icons, self.installed_results)
         return GLib.SOURCE_REMOVE
 
@@ -613,12 +649,47 @@ class StoreWindow(Adw.ApplicationWindow):
             note.add_css_class("dim-label")
             self.category_grid.append(note)
 
+    def _populate_category_apps(self, category: str) -> None:
+        self._clear_flow(self.category_results)
+        if not category:
+            self.category_results_heading.set_text(
+                "Choose a category to browse its apps"
+            )
+            note = Gtk.Label(
+                label="Select any category above to see matching applications here.",
+                wrap=True,
+            )
+            note.add_css_class("dim-label")
+            note.set_margin_top(24)
+            self.category_results.append(note)
+            return
+
+        self.category_results_heading.set_text(f"{category} apps")
+        selected = category.casefold().strip()
+        apps = [
+            app for app in self._apps
+            if app.download_url
+            and app.package not in self._installed_packages
+            and selected in {item.casefold() for item in app.categories}
+        ]
+        for app in apps:
+            self._append_app_card(self.category_results, app, installed=False)
+        if not apps:
+            empty = Gtk.Label(
+                label=f"No available apps in {category} right now.",
+                wrap=True,
+            )
+            empty.add_css_class("dim-label")
+            empty.set_margin_top(24)
+            self.category_results.append(empty)
+        GLib.idle_add(self._load_visible_icons, self.category_results)
+
     def _show_category(self, _button: Gtk.Button, category: str) -> None:
-        self._active_category = category
+        # Clear search before assigning the category because search-changed
+        # resets the Discover filter.
         self.search_entry.set_text("")
-        self._populate_apps("", category)
-        self.nav_buttons["Discover"].set_active(True)
-        self.stack.set_visible_child_name("discover")
+        self._active_category = category
+        self._populate_category_apps(category)
 
     def _start_app_action(self, button: Gtk.Button, app: App) -> None:
         if self._transaction_busy:

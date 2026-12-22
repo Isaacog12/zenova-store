@@ -67,6 +67,27 @@ class CatalogueTests(unittest.TestCase):
             [installed_app],
         )
 
+    def test_clearing_category_restores_all_discover_apps(self) -> None:
+        utility = App(
+            app_id="name.zenova.Utility",
+            name="Utility App",
+            summary="A utility",
+            package="zenova-utility",
+            categories=("Utility",),
+            download_url="https://example.invalid/utility.deb",
+        )
+        graphics = App(
+            app_id="name.zenova.Graphics",
+            name="Graphics App",
+            summary="A graphics app",
+            package="zenova-graphics",
+            categories=("Graphics",),
+            download_url="https://example.invalid/graphics.deb",
+        )
+        apps = [utility, graphics]
+        self.assertEqual(filter_apps(apps, category="Utility"), [utility])
+        self.assertEqual(filter_apps(apps, category=""), apps)
+
     def test_load_catalogue_preserves_local_apps_and_reports_feed_error(self) -> None:
         local_app = App(
             app_id="name.zenova.Local",
