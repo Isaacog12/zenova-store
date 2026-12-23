@@ -1,1 +1,11 @@
 dist/
+.pybuild/
+*.egg-info/
+__pycache__/
+debian/.debhelper/
+debian/zenova-store/
+debian/files
+debian/debhelper-build-stamp
+debian/*.substvars
+debian/*.debhelper*
+dist/

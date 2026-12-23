@@ -66,10 +66,16 @@ jobs:
           cp ../zenova-store_*.deb dist/
 
       - name: Build application packages and signed feed
+        env:
+          FEED_SIGNING_KEY: ${{ secrets.FEED_SIGNING_KEY }}
         run: |
           set -euo pipefail
           python3 tools/build_feed.py
           (cd dist && sha256sum *.deb *.svg *.png catalog.json > SHA256SUMS)
+          if [ -n "$FEED_SIGNING_KEY" ]; then
+            echo "$FEED_SIGNING_KEY" | gpg --batch --import
+            gpg --batch --yes --armor --detach-sign dist/SHA256SUMS
+          fi
 
       - name: Publish isolated prerelease
         env:

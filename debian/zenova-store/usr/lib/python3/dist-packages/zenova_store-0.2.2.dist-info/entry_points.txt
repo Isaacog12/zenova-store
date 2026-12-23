@@ -1,2 +1,0 @@
-[console_scripts]
-zenova-store = zenova_store.app:main

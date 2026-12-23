@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+import subprocess
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
@@ -110,6 +111,30 @@ def _sha256_asset(asset: dict | None, checksums: dict[str, str], name: str) -> s
     return checksums.get(name, "").lower()
 
 
+FEED_KEY = Path("/usr/share/zenova-store/feed-key.gpg")
+
+
+def verify_signature(payload: bytes, timeout: int) -> None:
+    """Once a public key is installed, refuse any checksum list it did not sign."""
+    if not FEED_KEY.is_file():
+        return
+    request = urllib.request.Request(
+        RELEASE_BASE + "SHA256SUMS.asc", headers={"User-Agent": USER_AGENT}
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        signature = response.read(16 * 1024)
+    with tempfile.TemporaryDirectory() as folder:
+        data, sig = Path(folder, "sums"), Path(folder, "sig")
+        data.write_bytes(payload)
+        sig.write_bytes(signature)
+        result = subprocess.run(
+            ["gpgv", "--keyring", str(FEED_KEY), str(sig), str(data)],
+            capture_output=True, timeout=30, check=False,
+        )
+    if result.returncode:
+        raise ValueError("The Zenova feed signature is not valid.")
+
+
 def load_online_apps(timeout: int = 8) -> list[App]:
     """Load app packages and icons only when their release SHA-256 is verifiable."""
     request = urllib.request.Request(
@@ -119,6 +144,7 @@ def load_online_apps(timeout: int = 8) -> list[App]:
         checksum_payload = response.read(64 * 1024 + 1)
     if len(checksum_payload) > 64 * 1024:
         raise ValueError("The Zenova checksum list exceeds the size limit.")
+    verify_signature(checksum_payload, timeout)
     checksums: dict[str, str] = {}
     for line in checksum_payload.decode("utf-8").splitlines():
         parts = line.split()
