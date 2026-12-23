@@ -27,7 +27,7 @@ class DesktopWidgets(Gtk.Application):
             self.get_active_window().present()
             return
         self.config = settings()
-        window = Gtk.ApplicationWindow(application=self, title="Desktop Widgets")
+        window = Gtk.ApplicationWindow(application=self, title="Zenova Desktop Widgets")
         window.set_default_size(520, 540)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
                       margin_top=24, margin_bottom=24, margin_start=26, margin_end=26)
