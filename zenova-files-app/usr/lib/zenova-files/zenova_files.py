@@ -417,21 +417,57 @@ class FilesWindow(Adw.ApplicationWindow):
         path = chosen[0]
         kind, _ = Gio.content_type_guess(path.name, None)
         window = Adw.Window(transient_for=self, modal=True, title=path.name,
-                            default_width=640, default_height=480)
-        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        body.append(Adw.HeaderBar())
+                            default_width=760, default_height=560)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
+        header = Adw.HeaderBar()
+        header.set_title_widget(Gtk.Label(label=path.name))
+        close = Gtk.Button(icon_name="window-close-symbolic", tooltip_text="Close preview")
+        close.connect("clicked", lambda *_: window.close())
+        header.pack_end(close)
+        body.append(header)
         try:
-            if path.is_file() and kind.startswith("image/"):
-                view = Gtk.Picture.new_for_filename(str(path))
-            elif path.is_file() and kind.startswith("text/"):
+            if path.is_dir():
+                view = Gtk.Label(label=f"{path.name}\nFolder")
+            elif kind.startswith("image/"):
+                if path.stat().st_size > 128 * 1024 * 1024:
+                    view = Gtk.Label(label="This image is too large to preview safely.\nOpen it in your image viewer instead.")
+                else:
+                    view = Gtk.Picture.new_for_filename(str(path))
+                    view.set_content_fit(Gtk.ContentFit.CONTAIN)
+                    view.set_can_shrink(True)
+            elif kind.startswith("video/"):
+                view = Gtk.Video.new_for_file(Gio.File.new_for_path(str(path)))
+                view.set_autoplay(True)
+                view.set_hexpand(True)
+                view.set_vexpand(True)
+            elif kind.startswith("audio/"):
+                stream = Gtk.MediaFile.new_for_file(Gio.File.new_for_path(str(path)))
+                view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16,
+                               halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+                view.append(Gtk.Image.new_from_icon_name("audio-x-generic-symbolic"))
+                view.append(Gtk.Label(label=path.name))
+                controls = Gtk.MediaControls.new(stream)
+                controls.set_size_request(420, -1)
+                view.append(controls)
+                stream.play()
+            elif kind == "application/pdf":
+                view = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12,
+                               halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER)
+                view.append(Gtk.Image.new_from_icon_name("application-pdf-symbolic"))
+                view.append(Gtk.Label(label="PDF document"))
+                open_button = Gtk.Button(label="Open in Document Viewer")
+                open_button.add_css_class("suggested-action")
+                open_button.connect("clicked", lambda *_: open_path(path))
+                view.append(open_button)
+            elif kind.startswith("text/"):
                 with path.open("rb") as handle:
                     text = handle.read(20000).decode("utf-8", "replace").replace("\0", "")
                 view = Gtk.ScrolledWindow(child=Gtk.Label(label=text, xalign=0, yalign=0, wrap=True))
             else:
-                detail = "Folder" if path.is_dir() else human_size(path.stat().st_size)
-                view = Gtk.Label(label=f"{path.name}\n{detail}")
-        except OSError as exc:
-            view = Gtk.Label(label=str(exc))
+                detail = human_size(path.stat().st_size)
+                view = Gtk.Label(label=f"{path.name}\n{detail}\n\nNo safe inline preview is available for this file type.")
+        except (OSError, ValueError) as exc:
+            view = Gtk.Label(label=f"Preview unavailable: {exc}")
         view.set_vexpand(True)
         body.append(view)
         window.set_content(body)
