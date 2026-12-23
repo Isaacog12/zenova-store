@@ -1,0 +1,8 @@
+.unlock-dialog-clock-date { font-size: 20pt; font-weight: 600; }
+.unlock-dialog-clock-time { font-size: 82pt; font-weight: 700; }
+.unlock-dialog .login-dialog-prompt-entry { border-radius: 99px; background-color: rgba(255,255,255,0.22); color: white; }
+.zenova-widgets { spacing: 12px; margin-top: 18px; }
+.zenova-widget { width: 150px; height: 92px; padding: 12px 14px; border-radius: 20px; background-color: rgba(30,30,30,0.45); color: white; spacing: 4px; }
+.zenova-widget-title { font-size: 9pt; font-weight: 700; color: rgba(255,255,255,0.65); }
+.zenova-widget-value { font-size: 22pt; font-weight: 600; }
+.unlock-dialog .unlock-dialog-notifications-container .message, .unlock-dialog .unlock-dialog-notification-source { border-radius: 18px; background-color: rgba(30,30,30,0.5); color: white; padding: 10px 14px; }
