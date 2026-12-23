@@ -110,7 +110,7 @@ class ControlCenter(Gtk.Application):
         if display:
             Gtk.StyleContext.add_provider_for_display(display, provider, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
 
-        self.window = Gtk.ApplicationWindow(application=self, title="Zenova Settings")
+        self.window = Gtk.ApplicationWindow(application=self, title="Zenova Control Center")
         self.window.set_default_size(1120, 760)
         self.window.set_size_request(760, 560)
         paned = Gtk.Paned(orientation=Gtk.Orientation.HORIZONTAL)
