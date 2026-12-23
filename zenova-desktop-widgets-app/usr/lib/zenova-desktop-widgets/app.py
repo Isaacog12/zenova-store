@@ -19,7 +19,7 @@ def settings():
 
 class DesktopWidgets(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID)
+        super().__init__(application_id="name.zenova.DesktopWidgets")
         self.config = None
 
     def do_activate(self):
