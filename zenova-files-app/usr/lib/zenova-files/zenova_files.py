@@ -9,6 +9,11 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, Gtk
 
+try:
+    from gi.repository import GLib
+except ImportError:
+    GLib = None
+
 APP_ID = "name.zenova.Files"
 
 def human_size(size: int) -> str:
@@ -48,6 +53,9 @@ CSS = """
 flowboxchild { border-radius: 8px; padding: 6px; }
 flowboxchild:selected, .files row:selected { background: #0a64d8; color: white; }
 .files row:nth-child(even):not(:selected) { background: alpha(@window_fg_color, 0.04); }
+.column { border-right: 1px solid alpha(@window_fg_color, 0.12); }
+.columns-head { border-bottom: 1px solid alpha(@window_fg_color, 0.12); font-size: 11px; }
+.footer button { min-height: 18px; padding: 0 4px; font-weight: normal; }
 .footer { border-top: 1px solid alpha(@window_fg_color, 0.12); padding: 3px 12px; font-size: 11px; }
 """
 
@@ -68,6 +76,8 @@ class FilesWindow(Adw.ApplicationWindow):
         self.clipboard: tuple[list[Path], bool] = ([], False)
         self.paths: list[Path] = []
         self.hidden = False
+        self.sort = (0, False)
+        self.column_pick: Path | None = None
 
         root = Gtk.Box()
         side = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, width_request=190)
@@ -88,6 +98,7 @@ class FilesWindow(Adw.ApplicationWindow):
             line.append(Gtk.Label(label=name))
             row = Gtk.ListBoxRow(child=line)
             row.path = path
+            self.drop_on(row, path)
             self.places.append(row)
         self.places.connect("row-activated", lambda _l, row: self.navigate(row.path))
         side.append(self.places)
@@ -107,9 +118,19 @@ class FilesWindow(Adw.ApplicationWindow):
         bar.pack_end(self.search)
         bar.pack_end(self.tool("user-trash-symbolic", "Move to Trash", self.trash))
         bar.pack_end(self.tool("folder-new-symbolic", "New folder", self.new_folder))
-        self.view_button = Gtk.ToggleButton(icon_name="view-list-symbolic", tooltip_text="List view")
-        self.view_button.connect("toggled", lambda *_: self.render())
-        bar.pack_end(self.view_button)
+        switch = Gtk.Box(css_classes=["linked"])
+        self.modes = {}
+        for mode, icon, tip in (("grid", "view-grid-symbolic", "Icons"), ("list", "view-list-symbolic", "List"),
+                                ("columns", "view-dual-symbolic", "Columns")):
+            button = Gtk.ToggleButton(icon_name=icon, tooltip_text=tip)
+            if self.modes:
+                button.set_group(self.modes["grid"])
+            else:
+                button.set_active(True)
+            button.connect("toggled", lambda b: b.get_active() and self.render())
+            self.modes[mode] = button
+            switch.append(button)
+        bar.pack_start(switch)
         main.append(bar)
 
         self.grid = Gtk.FlowBox(selection_mode=Gtk.SelectionMode.MULTIPLE, valign=Gtk.Align.START,
@@ -120,9 +141,25 @@ class FilesWindow(Adw.ApplicationWindow):
         self.listing.add_css_class("files")
         self.listing.connect("row-activated", lambda _l, row: self.open_item(row.path))
         self.views = Gtk.Stack(vexpand=True)
-        for name, widget in (("grid", self.grid), ("list", self.listing)):
-            self.views.add_named(Gtk.ScrolledWindow(child=widget), name)
+        table = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        header = Gtk.Box(spacing=8)
+        header.add_css_class("columns-head")
+        for index, (label, width) in enumerate((("Name", 0), ("Date Modified", 18), ("Size", 10), ("Kind", 18))):
+            button = Gtk.Button(child=Gtk.Label(label=label, xalign=0, width_chars=width or -1),
+                                hexpand=not width, css_classes=["flat"])
+            button.connect("clicked", lambda _b, column=index: self.sort_by(column))
+            header.append(button)
+        table.append(header)
+        table.append(Gtk.ScrolledWindow(child=self.listing, vexpand=True))
+        self.columns = Gtk.Box()
+        self.column_scroll = Gtk.ScrolledWindow(child=self.columns)
+        for name, widget in (("grid", Gtk.ScrolledWindow(child=self.grid)), ("list", table),
+                             ("columns", self.column_scroll)):
+            self.views.add_named(widget, name)
         main.append(self.views)
+        self.crumbs = Gtk.Box()
+        self.crumbs.add_css_class("footer")
+        main.append(Gtk.ScrolledWindow(child=self.crumbs, vscrollbar_policy=Gtk.PolicyType.NEVER))
         self.status = Gtk.Label(xalign=0, ellipsize=2)
         self.status.add_css_class("footer")
         main.append(self.status)
@@ -143,6 +180,7 @@ class FilesWindow(Adw.ApplicationWindow):
             ("copy", ["<Control>c"], lambda: self.take(False)), ("cut", ["<Control>x"], lambda: self.take(True)),
             ("paste", ["<Control>v"], self.paste), ("trash", ["Delete"], self.trash),
             ("hidden", ["<Control>h"], self.toggle_hidden),
+            ("look", ["space"], self.quick_look),
             ("back", ["<Alt>Left"], self.go_back), ("forward", ["<Alt>Right"], self.go_forward),
             ("up", ["<Alt>Up"], lambda: self.navigate(self.current.parent)),
         ):
@@ -194,11 +232,12 @@ class FilesWindow(Adw.ApplicationWindow):
                 self.render()
 
     def render(self):
-        for view in (self.grid, self.listing):
+        for view in (self.grid, self.listing, self.columns):
             while child := view.get_first_child():
                 view.remove(child)
-        as_list = self.view_button.get_active()
-        self.views.set_visible_child_name("list" if as_list else "grid")
+        mode = self.mode()
+        self.column_pick = None
+        self.views.set_visible_child_name(mode)
         self.heading.set_text(self.current.name or "Computer")
         self.back.set_sensitive(bool(self.past))
         self.forward.set_sensitive(bool(self.future))
@@ -217,9 +256,25 @@ class FilesWindow(Adw.ApplicationWindow):
             return
         self.paths = [p for p in entries if query in p.name.casefold()
                       and (self.hidden or not p.name.startswith("."))]
-        for path in self.paths:
-            self.add_item(path, as_list)
-        self.message(f"{self.current}  —  {len(self.paths)} items, {free} available")
+        if mode == "list":
+            column, reverse = self.sort
+
+            def key(path):
+                try:
+                    info = path.stat()
+                except OSError:
+                    return (0, "")
+                return ((0, path.name.casefold()), (info.st_mtime, ""), (info.st_size, ""),
+                        (0, path.suffix.casefold()))[column]
+
+            self.paths.sort(key=key, reverse=reverse)
+        if mode == "columns":
+            self.build_columns()
+        else:
+            for path in self.paths:
+                self.add_item(path, mode == "list")
+        self.build_crumbs()
+        self.message(f"{len(self.paths)} items, {free} available")
 
     def add_item(self, path: Path, as_list: bool):
         folder = path.is_dir()
@@ -247,21 +302,149 @@ class FilesWindow(Adw.ApplicationWindow):
                                      ellipsize=3, xalign=0))
             child = Gtk.ListBoxRow(child=box)
             child.path = path
+            self.drag_item(child, path)
             self.listing.append(child)
         else:
             box.set_tooltip_text(path.name)
             child = Gtk.FlowBoxChild(child=box)
             child.path = path
+            self.drag_item(child, path)
             self.grid.append(child)
 
+    def mode(self) -> str:
+        return next(name for name, button in self.modes.items() if button.get_active())
+
     def selection(self) -> list[Path]:
-        if self.view_button.get_active():
+        if self.mode() == "list":
             return [row.path for row in self.listing.get_selected_rows()]
+        if self.mode() == "columns":
+            return [self.column_pick] if self.column_pick else []
         return [child.path for child in self.grid.get_selected_children()]
+
+    def sort_by(self, column: int):
+        self.sort = (column, self.sort == (column, False))
+        self.render()
+
+    def build_columns(self):
+        trail = [p for p in reversed((self.current, *self.current.parents))][-2:]
+        for folder in trail:
+            self.add_column(folder)
+
+    def add_column(self, folder: Path):
+        box = Gtk.ListBox(css_classes=["files"])
+        try:
+            entries = sorted(folder.iterdir(), key=lambda p: (not p.is_dir(), p.name.casefold()))
+        except OSError:
+            entries = []
+        for path in entries:
+            if path.name.startswith(".") and not self.hidden:
+                continue
+            line = Gtk.Box(spacing=6)
+            kind, _ = Gio.content_type_guess(path.name, None)
+            line.append(Gtk.Image.new_from_gicon(
+                Gio.content_type_get_icon("inode/directory" if path.is_dir() else kind)))
+            line.append(Gtk.Label(label=path.name, xalign=0, hexpand=True, ellipsize=2))
+            if path.is_dir():
+                line.append(Gtk.Image.new_from_icon_name("go-next-symbolic"))
+            row = Gtk.ListBoxRow(child=line)
+            row.path = path
+            self.drag_item(row, path)
+            box.append(row)
+            if path == self.current:
+                box.select_row(row)
+        scroll = Gtk.ScrolledWindow(child=box, width_request=230, hscrollbar_policy=Gtk.PolicyType.NEVER)
+        scroll.add_css_class("column")
+        box.connect("row-activated", lambda _b, row: self.pick_column(scroll, row.path))
+        self.columns.append(scroll)
+
+    def pick_column(self, column, path: Path):
+        while (extra := column.get_next_sibling()) is not None:
+            self.columns.remove(extra)
+        if self.column_pick == path and not path.is_dir():
+            self.open_item(path)
+            return
+        self.column_pick = path
+        if path.is_dir():
+            self.add_column(path)
+            GLib.timeout_add(80, self.scroll_right)
+
+    def scroll_right(self) -> bool:
+        adjustment = self.column_scroll.get_hadjustment()
+        adjustment.set_value(adjustment.get_upper())
+        return False
+
+    def build_crumbs(self):
+        while child := self.crumbs.get_first_child():
+            self.crumbs.remove(child)
+        for folder in reversed((self.current, *self.current.parents)):
+            if self.crumbs.get_first_child():
+                self.crumbs.append(Gtk.Label(label="›"))
+            button = Gtk.Button(label=folder.name or "Computer", css_classes=["flat"])
+            button.connect("clicked", lambda _b, target=folder: self.navigate(target))
+            self.drop_on(button, folder)
+            self.crumbs.append(button)
+
+    def drag_item(self, widget, path: Path):
+        from gi.repository import Gdk, GObject
+        source = Gtk.DragSource(actions=Gdk.DragAction.MOVE)
+        source.connect("prepare", lambda *_: Gdk.ContentProvider.new_for_value(
+            GObject.Value(str, str(path))))
+        widget.add_controller(source)
+        if path.is_dir():
+            self.drop_on(widget, path)
+
+    def drop_on(self, widget, folder: Path):
+        from gi.repository import Gdk, GObject
+        target = Gtk.DropTarget.new(GObject.TYPE_STRING, Gdk.DragAction.MOVE)
+        target.connect("drop", lambda _t, value, _x, _y: self.move_into(Path(value), folder))
+        widget.add_controller(target)
+
+    def move_into(self, source: Path, folder: Path) -> bool:
+        if not source.is_absolute() or source.parent == folder or source == folder:
+            return False
+        try:
+            copy_or_move(source, folder / source.name, move=True)
+        except (OSError, ValueError) as exc:
+            self.message(f"Move failed: {exc}")
+            return False
+        GLib.idle_add(lambda: self.render())
+        return True
+
+    def quick_look(self):
+        chosen = self.selection()
+        if not chosen:
+            return
+        path = chosen[0]
+        kind, _ = Gio.content_type_guess(path.name, None)
+        window = Adw.Window(transient_for=self, modal=True, title=path.name,
+                            default_width=640, default_height=480)
+        body = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+        body.append(Adw.HeaderBar())
+        try:
+            if path.is_file() and kind.startswith("image/"):
+                view = Gtk.Picture.new_for_filename(str(path))
+            elif path.is_file() and kind.startswith("text/"):
+                with path.open("rb") as handle:
+                    text = handle.read(20000).decode("utf-8", "replace").replace("\0", "")
+                view = Gtk.ScrolledWindow(child=Gtk.Label(label=text, xalign=0, yalign=0, wrap=True))
+            else:
+                detail = "Folder" if path.is_dir() else human_size(path.stat().st_size)
+                view = Gtk.Label(label=f"{path.name}\n{detail}")
+        except OSError as exc:
+            view = Gtk.Label(label=str(exc))
+        view.set_vexpand(True)
+        body.append(view)
+        window.set_content(body)
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", lambda _c, value, *_: (value in (32, 65307)) and (window.close() or True))
+        window.add_controller(keys)
+        window.present()
 
     def context_menu(self, _gesture, _count, x, y):
         from gi.repository import Gdk
-        if self.view_button.get_active():
+        if self.mode() == "columns":
+            item = None
+        elif self.mode() == "list":
             item = self.listing.get_row_at_y(int(y))
             if item and not item.is_selected():
                 self.listing.unselect_all()
