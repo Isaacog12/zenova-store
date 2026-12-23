@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Lock Screen
+Comment=Configure the Zenova lock screen
+Exec=zenova-lock-screen
+Icon=name.zenova.LockScreen
+Categories=Settings;DesktopSettings;
+StartupWMClass=name.zenova.LockScreen
