@@ -1,0 +1,7 @@
+{
+  "uuid": "mission-control@zenova",
+  "name": "Zenova Mission Control",
+  "description": "Configurable shortcut for GNOME overview and workspace navigation.",
+  "shell-version": ["48"],
+  "version": 1
+}
