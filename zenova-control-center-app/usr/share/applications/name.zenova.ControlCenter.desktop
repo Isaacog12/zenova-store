@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Settings
+Comment=Configure Zenova system settings
+Exec=zenova-control-center
+Icon=name.zenova.ControlCenter
+Categories=Settings;System;
+StartupNotify=true
+StartupWMClass=name.zenova.ControlCenter
