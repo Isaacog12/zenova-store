@@ -1,6 +1,7 @@
 """Zenova Music — native GTK4 music library and GStreamer player."""
 from __future__ import annotations
 
+import json
 import threading
 from pathlib import Path
 
@@ -16,6 +17,8 @@ APP_ID = "name.zenova.Music"
 
 CSS = """
 .music-sidebar { background: alpha(@window_bg_color, 0.72); border-right: 1px solid alpha(@window_fg_color, 0.09); padding: 22px 12px 16px; }
+.music-sidebar-paned > separator { min-width: 7px; background: alpha(@window_fg_color, 0.035); }
+.music-sidebar-paned > separator:hover { background: alpha(@accent_color, 0.28); }
 .music-nav button { min-height: 40px; border-radius: 10px; padding: 0 12px; text-align: left; font-weight: 500; }
 .music-nav button:checked { background: alpha(@accent_color, 0.15); color: @accent_color; }
 .music-main { padding: 26px 32px 22px; background: alpha(@window_fg_color, 0.018); }
@@ -67,7 +70,7 @@ class MusicWindow(Adw.ApplicationWindow):
 
         body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, vexpand=True, spacing=0)
         sidebar = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-        sidebar.set_size_request(205, -1)
+        sidebar.set_size_request(160, -1)
         sidebar.add_css_class("music-sidebar")
         self.nav_group = []
         for label, section, icon in (
@@ -100,8 +103,6 @@ class MusicWindow(Adw.ApplicationWindow):
         playlist_scroll = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         playlist_scroll.set_child(self.playlist_list)
         sidebar.append(playlist_scroll)
-        body.append(sidebar)
-
         main = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
         main.set_hexpand(True)
         main.set_vexpand(True)
@@ -132,7 +133,15 @@ class MusicWindow(Adw.ApplicationWindow):
         scroller = Gtk.ScrolledWindow(vexpand=True, hscrollbar_policy=Gtk.PolicyType.NEVER)
         scroller.set_child(self.track_list)
         main.append(scroller)
-        body.append(main)
+        self.sidebar_paned = Gtk.Paned.new(Gtk.Orientation.HORIZONTAL)
+        self.sidebar_paned.set_start_child(sidebar)
+        self.sidebar_paned.set_end_child(main)
+        self.sidebar_paned.set_resize_start_child(False)
+        self.sidebar_paned.set_shrink_start_child(False)
+        self.sidebar_paned.set_position(self._load_sidebar_width())
+        self.sidebar_paned.connect("notify::position", self._save_sidebar_width)
+        self.sidebar_paned.add_css_class("music-sidebar-paned")
+        body.append(self.sidebar_paned)
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
         content.append(body)
         self._build_player_bar(content)
@@ -146,6 +155,26 @@ class MusicWindow(Adw.ApplicationWindow):
         music_dir = default_music_directory()
         if music_dir.is_dir():
             GLib.idle_add(self._background_scan, music_dir)
+
+    @staticmethod
+    def _sidebar_width_file():
+        return Path(GLib.get_user_config_dir()) / "zenova" / "music.json"
+
+    def _load_sidebar_width(self):
+        try:
+            data = json.loads(self._sidebar_width_file().read_text(encoding="utf-8"))
+            return max(160, min(420, int(data.get("sidebar_width", 224))))
+        except (OSError, ValueError, TypeError, json.JSONDecodeError):
+            return 224
+
+    def _save_sidebar_width(self, paned, _param):
+        width = max(160, min(420, paned.get_position()))
+        path = self._sidebar_width_file()
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"sidebar_width": width}) + "\\n", encoding="utf-8")
+        except OSError:
+            pass
 
     def _install_css(self):
         from gi.repository import Gdk
