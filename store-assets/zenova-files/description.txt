@@ -1,1 +1,1 @@
-A fast, native file manager for Zenova. Browse folders, search files, copy, move, rename, create folders and send unwanted items to Trash. Its clean interface keeps everyday file tasks simple and lightweight.
+Browse and organise files with grid, list and column views, drag-and-drop, keyboard shortcuts and Quick Look previews for images, text, audio and video, with PDF documents handed to your chosen viewer.
