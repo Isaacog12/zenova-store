@@ -6,7 +6,7 @@ on:
     - cron: "*/5 * * * *"
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: sync-isaacog12-to-tifebot
@@ -14,42 +14,24 @@ concurrency:
 
 jobs:
   sync:
-    # This workflow is also present in the upstream repository after branch reconciliation.
-    # Only run the mirroring job from Tifebot itself.
+    # Run the mirror job only from Tifebot. Isaacog12 remains the source of truth.
     if: ${{ github.repository == 'Tifebot/zenova-store' }}
     runs-on: ubuntu-latest
     steps:
-      - name: Check out Tifebot repository
-        uses: actions/checkout@v4
-        with:
-          ref: main
-          token: ${{ secrets.TIFEBOT_SYNC_TOKEN }}
-
       - name: Check out Isaacog12 source of truth
         uses: actions/checkout@v4
         with:
           repository: Isaacog12/zenova-store
           ref: main
           path: source
-          token: ${{ github.token }}
+          token: ${{ secrets.TIFEBOT_SYNC_TOKEN }}
+          fetch-depth: 0
 
-      - name: Mirror source files into Tifebot
+      - name: Mirror the exact source commit to Tifebot main
+        working-directory: source
+        env:
+          GH_TOKEN: ${{ secrets.TIFEBOT_SYNC_TOKEN }}
         run: |
-          rsync -a --delete \
-            --exclude='/source/' \
-            --exclude='.git/' \
-            --exclude='.github/workflows/sync-tifebot.yml' \
-            --exclude='.github/workflows/sync-from-isaacog12.yml' \
-            source/ ./
-
-      - name: Commit and push changes
-        run: |
-          git config user.name "Tifebot"
-          git config user.email "103057455+Tifebot@users.noreply.github.com"
-          if [ -n "$(git status --porcelain)" ]; then
-            git add -A
-            git commit -m "chore: sync from Isaacog12 main"
-            git push origin HEAD:main
-          else
-            echo "Tifebot main is already up to date."
-          fi
+          set -euo pipefail
+          git remote add mirror https://x-access-token:${GH_TOKEN}@github.com/Tifebot/zenova-store.git
+          git push --force mirror HEAD:main
