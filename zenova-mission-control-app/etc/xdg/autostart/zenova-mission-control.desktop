@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Mission Control activation
+Comment=Enable Zenova Mission Control keyboard integration
+Exec=/usr/bin/zenova-mission-control-activate --enable
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
