@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Desktop Widgets
+Comment=Configure your desktop widgets
+Exec=zenova-desktop-widgets
+Icon=name.zenova.DesktopWidgets
+Categories=Settings;Utility;
+StartupNotify=true
