@@ -1,0 +1,9 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.zenova-mission-control" path="/org/gnome/shell/extensions/zenova-mission-control/">
+    <key name="show-overview" type="s">
+      <default>'&lt;Super&gt;Up'</default>
+      <summary>Mission Control overview shortcut</summary>
+      <description>Accelerator that opens the GNOME overview and workspace switcher.</description>
+    </key>
+  </schema>
+</schemalist>
