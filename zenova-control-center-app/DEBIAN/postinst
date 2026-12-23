@@ -1,5 +1,16 @@
 #!/bin/sh
 set -e
+legacy=/usr/share/applications/zenova-control-center.desktop
+state=/var/lib/zenova-control-center
+if [ -f "$legacy" ]; then
+  install -d -m 0755 "$state"
+  if [ ! -f "$state/zenova-control-center.desktop.original" ]; then
+    cp -p "$legacy" "$state/zenova-control-center.desktop.original"
+  fi
+  if ! grep -q '^NoDisplay=true$' "$legacy"; then
+    sed -i '/^\[Desktop Entry\]$/a NoDisplay=true' "$legacy"
+  fi
+fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 fi
