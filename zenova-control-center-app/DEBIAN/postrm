@@ -1,5 +1,14 @@
 #!/bin/sh
 set -e
+if [ "$1" = remove ] || [ "$1" = purge ]; then
+  state=/var/lib/zenova-control-center
+  legacy=/usr/share/applications/zenova-control-center.desktop
+  if [ -f "$state/zenova-control-center.desktop.original" ]; then
+    cp -p "$state/zenova-control-center.desktop.original" "$legacy"
+    rm -f "$state/zenova-control-center.desktop.original"
+    rmdir "$state" 2>/dev/null || true
+  fi
+fi
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
 fi
