@@ -1,0 +1,8 @@
+{
+  "uuid": "desktop-widgets@zenova",
+  "name": "Zenova Desktop Widgets",
+  "description": "Clock, date and personal note widgets for the GNOME desktop.",
+  "shell-version": ["48"],
+  "version": 1,
+  "settings-schema": "org.gnome.shell.extensions.zenova-desktop-widgets"
+}
