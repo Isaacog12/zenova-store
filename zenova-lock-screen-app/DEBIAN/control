@@ -1,0 +1,10 @@
+Package: zenova-lock-screen
+Version: 1.0.0
+Section: gnome
+Priority: optional
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Depends: python3, python3-gi, gir1.2-gtk-4.0, gir1.2-adw-1, gnome-shell (>= 48), gsettings-desktop-schemas
+Description: Native Zenova lock screen and desktop integration
+ Provides the Zenova lock screen extension and a settings application.
+ Integrates with GNOME's native session-lock and authentication flow.
