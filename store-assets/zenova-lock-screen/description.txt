@@ -1,0 +1,1 @@
+Give your desktop a polished lock screen with a prominent clock, clear date, battery and weather cards, sharp wallpaper presentation and refined notification styling. Zenova integrates directly with GNOME's native lock and authentication flow, stays enabled across logins and reboots, and can be configured from its own settings app.
