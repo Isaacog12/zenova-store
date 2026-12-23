@@ -2,6 +2,7 @@ import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import St from 'gi://St';
 import GLib from 'gi://GLib';
+import Pango from 'gi://Pango';
 
 export default class ZenovaDesktopWidgets extends Extension {
     enable() {
@@ -15,10 +16,9 @@ export default class ZenovaDesktopWidgets extends Extension {
         });
         this.clock = new St.Label({ style_class: 'zenova-widget-clock' });
         this.date = new St.Label({ style_class: 'zenova-widget-date' });
-        this.note = new St.Label({
-            style_class: 'zenova-widget-note',
-            clutter_text: { line_wrap: true, line_wrap_mode: 2 },
-        });
+        this.note = new St.Label({ style_class: 'zenova-widget-note' });
+        this.note.clutter_text.line_wrap = true;
+        this.note.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR;
         this.widget.add_child(this.clock);
         this.widget.add_child(this.date);
         this.widget.add_child(this.note);
