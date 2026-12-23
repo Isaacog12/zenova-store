@@ -1,0 +1,1 @@
+A Zenova desktop integration for GNOME's native overview and workspaces. Configure a keyboard shortcut, browse open windows and switch workspaces using the existing GNOME Shell compositor. The extension activates at login and is removed cleanly with the app.
