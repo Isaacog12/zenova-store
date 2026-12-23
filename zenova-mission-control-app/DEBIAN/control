@@ -4,6 +4,6 @@ Section: gnome
 Priority: optional
 Architecture: all
 Maintainer: Zenova OS <packages@zenova.invalid>
-Depends: gnome-shell (>= 48), python3, python3-gi, gir1.2-gtk-4.0, glib2.0-bin
+Depends: gnome-shell (>= 48), python3, python3-gi, gir1.2-gtk-4.0, libglib2.0-bin
 Description: Mission Control workspace overview for Zenova
  Add a configurable keyboard shortcut for GNOME's native overview and workspaces.
