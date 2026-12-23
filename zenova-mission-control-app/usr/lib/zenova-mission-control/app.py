@@ -21,7 +21,7 @@ def load_settings():
 
 class MissionControl(Gtk.Application):
     def __init__(self):
-        super().__init__(application_id=APP_ID)
+        super().__init__(application_id="name.zenova.MissionControl")
         self.settings = None
 
     def do_activate(self):
