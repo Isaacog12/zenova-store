@@ -1,0 +1,1 @@
+Put useful information on your desktop with a live clock, date and personal sticky note. Choose which widgets to show, edit your note and select a corner position. Settings persist between logins.
