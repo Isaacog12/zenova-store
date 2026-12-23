@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+schema=/usr/share/gnome-shell/extensions/mission-control@zenova/schemas
+if [ -d "$schema" ]; then
+  glib-compile-schemas "$schema"
+fi
+/usr/bin/zenova-mission-control-activate --enable || true
+if command -v gtk-update-icon-cache >/dev/null 2>&1; then
+  gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor || true
+fi
