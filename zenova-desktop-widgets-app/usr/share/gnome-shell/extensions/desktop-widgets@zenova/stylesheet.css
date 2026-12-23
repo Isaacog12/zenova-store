@@ -1,0 +1,21 @@
+.zenova-desktop-widgets {
+  spacing: 8px;
+  padding: 18px 22px;
+  border-radius: 18px;
+  background-color: rgba(24, 28, 38, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.zenova-widget-clock {
+  color: white;
+  font-size: 38pt;
+  font-weight: 600;
+}
+.zenova-widget-date {
+  color: rgba(255,255,255,0.88);
+  font-size: 12pt;
+}
+.zenova-widget-note {
+  color: white;
+  font-size: 11pt;
+  max-width: 300px;
+}
