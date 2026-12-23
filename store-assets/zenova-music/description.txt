@@ -1,1 +1,1 @@
-A beautiful native music player for your Zenova desktop. Scan and browse your personal music collection, search tracks, organise playlists, save favourites and control playback with a persistent now-playing bar. Your audio library stays on your device.
+A refreshed native music experience for Zenova. Enjoy a cleaner library layout, easier navigation, polished playback controls, playlists and favourites, with local music playback powered by GStreamer. Your audio files stay on your device.
