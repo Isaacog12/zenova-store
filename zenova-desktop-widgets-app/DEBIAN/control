@@ -1,0 +1,9 @@
+Package: zenova-desktop-widgets
+Version: 1.0.0
+Section: gnome
+Priority: optional
+Architecture: all
+Maintainer: Zenova OS <packages@zenova.invalid>
+Depends: gnome-shell (>= 48), python3, python3-gi, gir1.2-gtk-4.0, libglib2.0-bin
+Description: Desktop widgets for Zenova
+ Show a clock, date and a personal note on the GNOME desktop.
