@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+# Keep the extension enabled during upgrades; disable only for a real removal.
+if [ "$1" = "remove" ] && [ -f /usr/lib/zenova-lock-screen/activate.py ]; then
+    /usr/bin/python3 /usr/lib/zenova-lock-screen/activate.py --disable || true
+fi
+exit 0
