@@ -1,0 +1,9 @@
+<schemalist>
+  <schema id="org.gnome.shell.extensions.zenova-desktop-widgets" path="/org/gnome/shell/extensions/zenova-desktop-widgets/">
+    <key name="show-clock" type="b"><default>true</default><summary>Show clock widget</summary></key>
+    <key name="show-date" type="b"><default>true</default><summary>Show date widget</summary></key>
+    <key name="show-notes" type="b"><default>true</default><summary>Show sticky note widget</summary></key>
+    <key name="note-text" type="s"><default>'Hello from Zenova'</default><summary>Desktop sticky note text</summary></key>
+    <key name="position" type="s"><default>'top-right'</default><summary>Desktop widget position</summary></key>
+  </schema>
+</schemalist>
