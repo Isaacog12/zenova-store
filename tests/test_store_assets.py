@@ -17,10 +17,10 @@ class StoreAssetTests(unittest.TestCase):
         sys.path.insert(0, str(ROOT / "tools"))
         import build_feed
         apps = build_feed.build_feed()
-        self.assertEqual(len(apps), 10)
+        self.assertEqual(len(apps), 11)
         for app in apps:
             self.assertGreaterEqual(len(app["description"]), 40, app["name"])
-            if app["app_id"] in {"name.zenova.Files", "name.zenova.Browser", "name.zenova.Music", "name.zenova.LockScreen"}:
+            if app["app_id"] in {"name.zenova.Files", "name.zenova.Browser", "name.zenova.Music", "name.zenova.LockScreen", "name.zenova.ControlCenter"}:
                 self.assertEqual(app["screenshots"], [])
             else:
                 self.assertTrue(app["screenshots"], app["name"])
