@@ -8,7 +8,7 @@ import subprocess
 import gi
 gi.require_version("Adw", "1")
 gi.require_version("Gtk", "4.0")
-from gi.repository import Adw, Gio, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 application_id = "name.zenova.LockScreen"
 title = "Zenova Lock Screen"
@@ -108,7 +108,7 @@ class LockScreenApplication(Adw.Application):
     def _is_enabled(self) -> bool:
         try:
             return EXTENSION_ID in self.settings.get_strv("enabled-extensions")
-        except (TypeError, GLibError):
+        except (TypeError, GLib.Error):
             return False
 
     def _status_text(self, installed: bool) -> str:
@@ -146,10 +146,6 @@ class LockScreenApplication(Adw.Application):
             self.status.set_text(
                 "Could not request a session lock: " + (result.stderr.strip() or "loginctl failed.")
             )
-
-
-class GLibError(Exception):
-    """Fallback exception marker for a settings backend error."""
 
 
 def main() -> int:
