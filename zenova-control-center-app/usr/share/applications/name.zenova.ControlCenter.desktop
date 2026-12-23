@@ -6,5 +6,6 @@ Exec=zenova-control-center
 Icon=name.zenova.ControlCenter
 Categories=Settings;System;
 Keywords=control center;settings;system preferences;zenova;
+NoDisplay=false
 StartupNotify=true
 StartupWMClass=name.zenova.ControlCenter
