@@ -129,8 +129,9 @@ def build_feed() -> list[dict]:
         if not root.exists():
             continue
         control, entry, icon_path, app_id = validate_app(root)
-        for script in (root / "DEBIAN/postinst", root / "DEBIAN/postrm"):
-            script.chmod(0o755)
+        for script in (root / "DEBIAN/postinst", root / "DEBIAN/postrm", root / "DEBIAN/prerm"):
+            if script.is_file():
+                script.chmod(0o755)
         for binary in (root / "usr/bin").iterdir():
             if binary.is_file():
                 binary.chmod(0o755)
