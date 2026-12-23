@@ -6,3 +6,4 @@ Exec=zenova-desktop-widgets
 Icon=name.zenova.DesktopWidgets
 Categories=Settings;Utility;
 StartupNotify=true
+StartupWMClass=name.zenova.DesktopWidgets
