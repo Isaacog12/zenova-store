@@ -1,0 +1,7 @@
+{
+  "uuid": "lockscreen@zenova",
+  "name": "Zenova Lock Screen",
+  "description": "A macOS-inspired lock screen with a large clock, date, battery and weather widgets.",
+  "shell-version": ["48"],
+  "session-modes": ["user", "unlock-dialog"]
+}
