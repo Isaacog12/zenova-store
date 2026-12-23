@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Lock Screen Integration
+Comment=Keep the Zenova lock screen enabled for this user
+Exec=/usr/bin/python3 /usr/lib/zenova-lock-screen/activate.py --enable
+OnlyShowIn=GNOME;
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
