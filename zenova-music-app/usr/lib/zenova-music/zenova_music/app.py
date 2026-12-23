@@ -15,16 +15,23 @@ from .library import MusicLibrary, default_music_directory
 APP_ID = "name.zenova.Music"
 
 CSS = """
-.music-sidebar { background: alpha(@window_fg_color, 0.035); border-right: 1px solid alpha(@window_fg_color, 0.10); padding: 14px 10px; }
-.music-nav button { min-height: 38px; border-radius: 9px; text-align: left; }
-.music-nav button:checked { background: alpha(@accent_color, 0.16); }
-.music-main { padding: 22px 28px; }
-.music-track-row { padding: 8px 10px; border-radius: 9px; }
-.music-track-row:hover { background: alpha(@window_fg_color, 0.06); }
-.music-player { padding: 10px 18px; border-top: 1px solid alpha(@window_fg_color, 0.14); background: alpha(@window_fg_color, 0.035); }
-.music-art { border-radius: 10px; background: linear-gradient(135deg, #f64f86, #8c35cf); color: white; }
+.music-sidebar { background: alpha(@window_bg_color, 0.72); border-right: 1px solid alpha(@window_fg_color, 0.09); padding: 22px 12px 16px; }
+.music-nav button { min-height: 40px; border-radius: 10px; padding: 0 12px; text-align: left; font-weight: 500; }
+.music-nav button:checked { background: alpha(@accent_color, 0.15); color: @accent_color; }
+.music-main { padding: 26px 32px 22px; background: alpha(@window_fg_color, 0.018); }
+.music-search { min-height: 42px; border-radius: 12px; }
+.music-hero { padding: 22px 26px; border-radius: 18px; background: linear-gradient(115deg, alpha(#8b5cf6, 0.22), alpha(#ec4899, 0.12), alpha(@window_fg_color, 0.035)); border: 1px solid alpha(@window_fg_color, 0.08); }
+.music-hero-kicker { font-size: 11px; font-weight: 700; letter-spacing: 1.3px; color: @accent_color; }
+.music-hero-title { font-size: 25px; font-weight: 750; }
+.music-hero-subtitle { font-size: 13px; color: alpha(@window_fg_color, 0.68); }
+.music-track-row { padding: 9px 12px; border-radius: 11px; }
+.music-track-row:hover { background: alpha(@window_fg_color, 0.055); }
+.music-player { padding: 12px 22px; border-top: 1px solid alpha(@window_fg_color, 0.10); background: alpha(@window_bg_color, 0.96); }
+.music-art { border-radius: 12px; background: linear-gradient(135deg, #f64f86, #8c35cf); color: white; }
 .music-muted { color: alpha(@window_fg_color, 0.62); }
-.music-section-title { font-size: 28px; font-weight: 700; }
+.music-section-title { font-size: 30px; font-weight: 750; letter-spacing: -0.5px; }
+.music-play-button { min-width: 42px; min-height: 42px; }
+.music-playlist-heading { margin-top: 12px; margin-bottom: 4px; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: alpha(@window_fg_color, 0.55); }
 """
 
 class MusicWindow(Adw.ApplicationWindow):
@@ -99,9 +106,17 @@ class MusicWindow(Adw.ApplicationWindow):
         main.set_hexpand(True)
         main.set_vexpand(True)
         main.add_css_class("music-main")
-        self.search = Gtk.SearchEntry(placeholder_text="Search songs, artists or albums")
+        self.search = Gtk.SearchEntry(placeholder_text="Search your library", css_classes=["music-search"])
         self.search.connect("search-changed", lambda *_: self._render_tracks())
         main.append(self.search)
+        hero = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=7)
+        hero.add_css_class("music-hero")
+        hero.append(Gtk.Label(label="YOUR MUSIC, YOUR WAY", xalign=0, css_classes=["music-hero-kicker"]))
+        hero.append(Gtk.Label(label="A little more music. A little less noise.", xalign=0,
+                               css_classes=["music-hero-title"]))
+        hero.append(Gtk.Label(label="Your collection, playlists and favourites — all together.", xalign=0,
+                               css_classes=["music-hero-subtitle"]))
+        main.append(hero)
         heading_row = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
         self.heading = Gtk.Label(label="Songs", xalign=0, css_classes=["music-section-title"])
         self.subheading = Gtk.Label(label="Your personal music collection", xalign=0, css_classes=["music-muted"])
@@ -161,6 +176,7 @@ class MusicWindow(Adw.ApplicationWindow):
         controls.append(previous)
         self.play_button = Gtk.Button(icon_name="media-playback-start-symbolic", tooltip_text="Play")
         self.play_button.add_css_class("circular")
+        self.play_button.add_css_class("music-play-button")
         self.play_button.add_css_class("suggested-action")
         self.play_button.connect("clicked", lambda *_: self._toggle_playback())
         controls.append(self.play_button)
