@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Mission Control
+Comment=Configure the overview and workspace shortcut
+Exec=zenova-mission-control
+Icon=name.zenova.MissionControl
+Categories=Utility;Settings;
+StartupNotify=true
+StartupWMClass=name.zenova.MissionControl
