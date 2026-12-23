@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Zenova Desktop Widgets activation
+Comment=Enable Zenova desktop widgets
+Exec=/usr/bin/zenova-desktop-widgets-activate --enable
+Terminal=false
+NoDisplay=true
+X-GNOME-Autostart-enabled=true
