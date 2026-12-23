@@ -1,0 +1,1 @@
+A native Zenova settings hub with searchable system categories, account access, navigation history and links to real GNOME settings panels. Resize the sidebar to suit your workspace.
